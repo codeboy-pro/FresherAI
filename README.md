@@ -83,7 +83,11 @@ The project foundation currently includes:
 - [x] Interview setup UI for role, HR/technical type, and optional resume-based personalization.
 - [x] Interview-room UI with an AI avatar, webcam toggle, browser speech-recognition support, countdown timer, written-answer area, and Monaco code editor.
 
-> 🚧 **Note:** The setup page can start an interview and the interview-room UI is available. Connecting answer submission, feedback display, completion navigation, and the final report page is still in progress.
+- [x] Answer submission, per-question feedback, question progression, and completed-interview report UI.
+- [x] Browser speech synthesis and speech recognition, a countdown with automatic submission, webcam preview, and a code editor.
+- [ ] Interview history and dashboard statistics are being integrated and need route-order verification.
+
+> 🚧 The interview workflow still needs end-to-end testing and production hardening. Browser speech and camera features depend on browser support and permissions.
 
 ---
 
@@ -356,7 +360,7 @@ The following endpoints are currently part of the implemented API.
 | `/api/resume/get-resume` | `GET`  | Retrieves resume analysis, preferring Redis cache before MongoDB.           |
 | `/api/auth/user-coins`   | `POST` | Deducts interview coins for actions such as resume downloads.               |
 | `/api/interview/start`   | `POST` | Generates questions and creates an authenticated interview session.         |
-| `/api/interview/submit`  | `POST` | Saves an answer, evaluates it, and advances the interview.                  |
+| `/api/interview/answer`  | `POST` | Saves an answer, evaluates it, and advances the interview.                  |
 | `/api/interview/:id`     | `GET`  | Retrieves an authenticated user’s interview and current report data.        |
 
 ### 📤 Authentication Flow
@@ -423,7 +427,6 @@ The service returns the next question until the final answer. The final response
 
 The following areas still need attention:
 
-- [ ] Fix the logout controller by adding its missing `req` and `res` parameters.
 - [ ] Correct cookie options to `httpOnly` and `sameSite`; enable secure cookies in production.
 - [ ] Align the frontend Axios base URL (`http://localhost:8000`) with the API Gateway port (`6000`).
 - [ ] Add input validation, user-friendly authentication errors, and API tests.
@@ -432,7 +435,8 @@ The following areas still need attention:
 - [ ] Add formal schema validation and automated tests for malformed LLM responses.
 - [ ] Persist Resume Builder form data in the backend.
 - [ ] Add request validation and automated tests for interview authorization and invalid payloads.
-- [ ] Connect the React interview UI to the implemented start, submit, and retrieval endpoints.
+- [ ] Test the connected interview UI, answer submission, timer expiry, feedback, and report flow end to end.
+- [ ] Fix interview history route ordering: `/all` currently follows `/:id` and can be interpreted as an interview ID.
 - [ ] Add interrupted-interview recovery and resume-context integration.
 
 ---
@@ -447,7 +451,7 @@ The next development milestones are:
 | 2        | Add PDF extraction and AI response validation tests  | 🔄 Pending |
 | 3        | Persist Resume Builder data in the backend           | 🔄 Pending |
 | 4        | Add interview validation and automated tests         | 🔄 Pending |
-| 5        | Develop AI-powered mock interview UI                 | 🔄 Pending |
+| 5        | Test and harden AI-powered mock interview UI          | 🔄 Pending |
 | 6        | Build Roadmap Builder workflow                       | 🔄 Pending |
 | 7        | Develop Billing Service                              | 📌 Planned |
 

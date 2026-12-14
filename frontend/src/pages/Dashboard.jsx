@@ -9,7 +9,7 @@ import { setResume } from "../redux/resumeSlice";
 const Dashboard = ({ user, setUser }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
-
+ 
   const navigate = useNavigate();
   const dispatch = useDispatch();
 

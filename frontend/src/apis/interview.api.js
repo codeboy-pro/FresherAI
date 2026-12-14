@@ -26,6 +26,20 @@ export const getInterview = async (id) => {
 export const submitAnswer = async (data) => {
   try {
     const response = await api.post(`/api/interview/answer`, data);
+    return response?.data;
+  } catch (error) {
+    console.error("Answer submission failed:", error.response?.data || error);
+
+    return {
+      success: false,
+      message: error.response?.data?.message || error.message,
+    };
+  }
+};
+
+export const getAllInterviews = async () => {
+  try {
+    const response = await api.get(`/api/interview/all`);
     console.log("response", response.data);
 
     return response?.data;
