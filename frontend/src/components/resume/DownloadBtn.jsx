@@ -3,7 +3,7 @@ import { FiDownload } from "react-icons/fi";
 import { useReactToPrint } from "react-to-print";
 import { useCoins } from "../../apis/user.api";
 
-const DownloadBtn = ({ docRef,user,setUser }) => {
+const DownloadBtn = ({ docRef, user, setUser }) => {
   const handlePdf = useReactToPrint({
     contentRef: docRef,
     documentTitle: "FresherAI-Resume",
@@ -59,39 +59,29 @@ const DownloadBtn = ({ docRef,user,setUser }) => {
       }
     `,
   });
-  const handleDownload = async ()=>{
-    try{
-             try {
-                    const coinResponse = await useCoins({
-                      coins: 10,
-                      action: "resume-builder",
-                    });
-            
-                    
-                      setUser((prev) => ({
-                        ...prev,
-                        interviewCoin: coinResponse?.interviewCoin,
-                      }));
-                    
-                  } catch (error) {
-                    alert("Failed to use coins. ");
-                    return;
-                  }
+  const handleDownload = async () => {
+    try {
+      
+        const coinResponse = await useCoins({
+          coins: 10,
+          action: "download-pdf",
+        });
 
-handlePdf();
+        setUser((prev) => ({
+          ...prev,
+          interviewCoin: coinResponse?.interviewCoin,
+        }));
+      
 
-    }catch(error){
-   if(error.response?.status===403){
-   return  alert("Not enough interview Coins. ");
-   }
+      handlePdf();
+    } catch (error) {
+      if (error.response?.status === 403) {
+        return alert("Not enough interview Coins. ");
+      }
 
-   alert(
-    error.response?.data?.message || "Something went wrong."
-   );
-   
-
+      alert(error.response?.data?.message || "Something went wrong.");
     }
-  }
+  };
 
   return (
     <motion.button
