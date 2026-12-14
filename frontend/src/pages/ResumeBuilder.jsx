@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -37,8 +37,27 @@ const STEPS = [
   { step: 6, title: "Education", subtitle: "Your academic background" },
 ];
 
+const pageVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+      delayChildren: 0.08,
+    },
+  },
+};
+
+const revealUp = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0 },
+};
+
 const ResumeBuilder = ({ user, setUser }) => {
   const navigate = useNavigate();
+
+  const stepNavRef = useRef(null);
+  const stepButtonRefs = useRef({});
 
   const [showPreview, setShowPreview] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
@@ -54,12 +73,33 @@ const ResumeBuilder = ({ user, setUser }) => {
   const activeStep = STEPS.find((item) => item.step === currentStep);
   const isLastStep = currentStep === totalSteps;
 
+  useEffect(() => {
+    const isMobileOrTablet = window.matchMedia("(max-width: 1023px)").matches;
+
+    if (!isMobileOrTablet) return;
+
+    const stepNav = stepNavRef.current;
+    const activeStepButton = stepButtonRefs.current[currentStep];
+
+    if (!stepNav || !activeStepButton) return;
+
+    const targetPosition =
+      activeStepButton.offsetLeft +
+      activeStepButton.offsetWidth / 2 -
+      stepNav.clientWidth / 2;
+
+    stepNav.scrollTo({
+      left: Math.max(0, targetPosition),
+      behavior: "smooth",
+    });
+  }, [currentStep]);
+
   const goPrev = () => {
-    setCurrentStep((prev) => Math.max(1, prev - 1));
+    setCurrentStep((previous) => Math.max(1, previous - 1));
   };
 
   const goNext = () => {
-    setCurrentStep((prev) => Math.min(totalSteps, prev + 1));
+    setCurrentStep((previous) => Math.min(totalSteps, previous + 1));
   };
 
   if (showPreview) {
@@ -75,15 +115,16 @@ const ResumeBuilder = ({ user, setUser }) => {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#f5f6ff] text-slate-900">
-      {/* NAVBAR */}
       <motion.nav
         id="navi"
         initial={{ opacity: 0, y: -15 }}
         animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: "easeOut" }}
         className="sticky top-0 z-40 flex w-full items-center justify-between gap-2 border-b border-slate-200/70 bg-white/90 px-3 py-3 backdrop-blur-xl sm:px-6 sm:py-4 lg:px-16"
       >
         <motion.div
           whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => navigate("/dashboard")}
           className="flex min-w-0 cursor-pointer items-center gap-2 sm:gap-3"
         >
@@ -106,6 +147,7 @@ const ResumeBuilder = ({ user, setUser }) => {
         <motion.button
           type="button"
           onClick={() => setShowPreview(true)}
+          whileHover={{ y: -2 }}
           whileTap={{ scale: 0.96 }}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-200/70 transition hover:bg-indigo-700 sm:gap-2 sm:rounded-xl sm:px-5 sm:py-3 sm:text-sm"
         >
@@ -114,16 +156,44 @@ const ResumeBuilder = ({ user, setUser }) => {
         </motion.button>
       </motion.nav>
 
-      <main className="relative min-h-screen px-3 py-6 sm:px-6 sm:py-9 lg:px-10">
-        {/* BACKGROUND */}
-        <div className="pointer-events-none absolute -left-40 top-20 h-80 w-80 rounded-full bg-indigo-200/40 blur-3xl sm:h-96 sm:w-96" />
-        <div className="pointer-events-none absolute -right-40 top-96 h-80 w-80 rounded-full bg-violet-200/40 blur-3xl sm:h-96 sm:w-96" />
+      <motion.main
+        initial="hidden"
+        animate="visible"
+        variants={pageVariants}
+        className="relative min-h-screen px-3 py-6 sm:px-6 sm:py-9 lg:px-10"
+      >
+        <motion.div
+          animate={{
+            x: [0, 18, 0],
+            y: [0, -14, 0],
+            opacity: [0.28, 0.5, 0.28],
+          }}
+          transition={{
+            duration: 8,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+          className="pointer-events-none absolute -left-40 top-20 h-80 w-80 rounded-full bg-indigo-200/40 blur-3xl sm:h-96 sm:w-96"
+        />
+
+        <motion.div
+          animate={{
+            x: [0, -18, 0],
+            y: [0, 16, 0],
+            opacity: [0.25, 0.48, 0.25],
+          }}
+          transition={{
+            duration: 9,
+            repeat: Infinity,
+            ease: "easeInOut",
+          }}
+          className="pointer-events-none absolute -right-40 top-96 h-80 w-80 rounded-full bg-violet-200/40 blur-3xl sm:h-96 sm:w-96"
+        />
 
         <div className="relative mx-auto max-w-7xl">
-          {/* HEADING */}
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
+            variants={revealUp}
+            transition={{ duration: 0.5, ease: "easeOut" }}
             className="mb-6 sm:mb-8"
           >
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-600 shadow-sm sm:text-xs">
@@ -141,12 +211,15 @@ const ResumeBuilder = ({ user, setUser }) => {
 
             <p className="mt-2 max-w-2xl text-xs leading-6 text-slate-500 sm:text-sm sm:leading-7">
               Complete each section, preview your professional resume, and
-              download it as a PDF when you're ready.
+              download it as a PDF when you&apos;re ready.
             </p>
           </motion.div>
 
-          {/* PROGRESS CARD */}
-          <div className="mb-5 rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm sm:mb-7 sm:p-6">
+          <motion.div
+            variants={revealUp}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+            className="mb-5 rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm sm:mb-7 sm:p-6"
+          >
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 sm:text-xs">
@@ -157,9 +230,15 @@ const ResumeBuilder = ({ user, setUser }) => {
                 </p>
               </div>
 
-              <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-extrabold text-indigo-700 sm:text-sm">
+              <motion.span
+                key={currentStep}
+                initial={{ opacity: 0, scale: 0.86 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.25 }}
+                className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-extrabold text-indigo-700 sm:text-sm"
+              >
                 {Math.round(progressPct)}%
-              </span>
+              </motion.span>
             </div>
 
             <div className="h-2 overflow-hidden rounded-full bg-slate-100">
@@ -167,15 +246,22 @@ const ResumeBuilder = ({ user, setUser }) => {
                 className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-violet-600"
                 initial={false}
                 animate={{ width: `${progressPct}%` }}
-                transition={{ duration: 0.4 }}
+                transition={{ duration: 0.45, ease: "easeOut" }}
               />
             </div>
-          </div>
+          </motion.div>
 
-          {/* MAIN BUILDER */}
-          <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6">
-            {/* STEP NAVIGATION */}
-            <aside className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm lg:sticky lg:top-28 lg:p-4">
+          <motion.div
+            variants={revealUp}
+            transition={{ duration: 0.55, ease: "easeOut" }}
+            className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-6"
+          >
+            <motion.aside
+              initial={{ opacity: 0, x: -18 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.45, delay: 0.18, ease: "easeOut" }}
+              className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm lg:sticky lg:top-28 lg:p-4"
+            >
               <div className="mb-3 hidden px-2 lg:block">
                 <h2 className="text-sm font-extrabold text-slate-800">
                   Resume Sections
@@ -185,17 +271,29 @@ const ResumeBuilder = ({ user, setUser }) => {
                 </p>
               </div>
 
-              {/* Horizontal on mobile, vertical on desktop */}
-              <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 scrollbar-thin lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
-                {STEPS.map((item) => {
+              <div
+                ref={stepNavRef}
+                className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2 scrollbar-thin lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0"
+              >
+                {STEPS.map((item, index) => {
                   const active = item.step === currentStep;
                   const completed = item.step < currentStep;
 
                   return (
                     <motion.button
                       key={item.step}
+                      ref={(element) => {
+                        stepButtonRefs.current[item.step] = element;
+                      }}
                       type="button"
+                      initial={{ opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{
+                        duration: 0.3,
+                        delay: 0.25 + index * 0.05,
+                      }}
                       onClick={() => setCurrentStep(item.step)}
+                      whileHover={{ x: 3 }}
                       whileTap={{ scale: 0.97 }}
                       className={`flex min-w-[112px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl p-3 text-center transition-all duration-200 sm:min-w-[135px] lg:min-w-0 lg:flex-row lg:gap-3 lg:p-3 lg:text-left ${
                         active
@@ -239,24 +337,29 @@ const ResumeBuilder = ({ user, setUser }) => {
                 })}
               </div>
 
-              <div className="mt-5 hidden rounded-xl bg-indigo-50 p-4 lg:block">
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.55 }}
+                className="mt-5 hidden rounded-xl bg-indigo-50 p-4 lg:block"
+              >
                 <div className="flex items-center gap-2 text-indigo-700">
                   <FiStar />
                   <span className="text-xs font-extrabold">Pro tip</span>
                 </div>
+
                 <p className="mt-2 text-xs leading-5 text-indigo-700/75">
                   Use action verbs and measurable achievements to make your
                   resume more impactful.
                 </p>
-              </div>
-            </aside>
+              </motion.div>
+            </motion.aside>
 
-            {/* FORM PANEL */}
             <motion.section
               key={currentStep}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
+              initial={{ opacity: 0, y: 14, scale: 0.995 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.4, ease: "easeOut" }}
               className="w-full min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm"
             >
               <div className="border-b border-slate-100 bg-gradient-to-r from-indigo-50/80 via-white to-violet-50/70 px-4 py-5 sm:px-7 sm:py-6">
@@ -280,10 +383,10 @@ const ResumeBuilder = ({ user, setUser }) => {
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={currentStep}
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.2 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.25, ease: "easeOut" }}
                   >
                     <ResumeForm
                       step={currentStep}
@@ -294,7 +397,6 @@ const ResumeBuilder = ({ user, setUser }) => {
                 </AnimatePresence>
               </div>
 
-              {/* NAVIGATION FOOTER */}
               <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-5">
                 <motion.button
                   type="button"
@@ -329,6 +431,7 @@ const ResumeBuilder = ({ user, setUser }) => {
                   <motion.button
                     type="button"
                     onClick={() => setShowPreview(true)}
+                    whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.97 }}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-indigo-200/70 transition hover:shadow-xl sm:w-auto sm:text-sm"
                   >
@@ -339,6 +442,7 @@ const ResumeBuilder = ({ user, setUser }) => {
                   <motion.button
                     type="button"
                     onClick={goNext}
+                    whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.97 }}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-xs font-bold text-white shadow-lg shadow-indigo-200/70 transition hover:shadow-xl sm:w-auto sm:text-sm"
                   >
@@ -348,14 +452,18 @@ const ResumeBuilder = ({ user, setUser }) => {
                 )}
               </div>
             </motion.section>
-          </div>
+          </motion.div>
 
-          <p className="mt-6 text-center text-[10px] font-medium text-slate-400 sm:text-xs">
+          <motion.p
+            variants={revealUp}
+            transition={{ duration: 0.4, ease: "easeOut" }}
+            className="mt-6 text-center text-[10px] font-medium text-slate-400 sm:text-xs"
+          >
             Your resume can be previewed and downloaded after completing the
             sections.
-          </p>
+          </motion.p>
         </div>
-      </main>
+      </motion.main>
     </div>
   );
 };
