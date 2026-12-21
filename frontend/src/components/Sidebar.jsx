@@ -1,3 +1,5 @@
+
+
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FiFileText,
@@ -43,25 +45,24 @@ const Sidebar = ({
   const navigate = useNavigate();
   const location = useLocation();
 
+  const sidebarWidth = sidebarOpen ? 312 : 88;
+
   const avatar = user?.name
     ? user.name
         .split(" ")
-        .map((n) => n[0])
+        .map((name) => name[0])
         .join("")
         .toUpperCase()
         .slice(0, 2)
     : "U";
 
-  // Reusable sidebar content
   const renderSidebarContent = (expanded, isMobile = false) => (
     <div className="flex h-full w-full flex-col bg-white">
-      {/* HEADER */}
       <div
         className={`relative flex h-[76px] shrink-0 items-center border-b border-slate-200/80 px-4 ${
           expanded ? "justify-between" : "justify-center"
         }`}
       >
-        {/* Logo */}
         <div
           className={`group/logo relative flex min-w-0 items-center gap-3 ${
             expanded ? "" : "h-11 w-11 justify-center"
@@ -89,7 +90,6 @@ const Sidebar = ({
             )}
           </AnimatePresence>
 
-          {/* Collapsed desktop toggle */}
           {!expanded && !isMobile && (
             <motion.button
               type="button"
@@ -103,7 +103,6 @@ const Sidebar = ({
           )}
         </div>
 
-        {/* Expanded desktop toggle */}
         {expanded && !isMobile && (
           <motion.button
             type="button"
@@ -117,7 +116,6 @@ const Sidebar = ({
           </motion.button>
         )}
 
-        {/* Mobile close button */}
         {isMobile && (
           <motion.button
             type="button"
@@ -132,7 +130,6 @@ const Sidebar = ({
         )}
       </div>
 
-      {/* CREATE INTERVIEW */}
       <div className="px-3 pb-5 pt-5">
         <motion.button
           type="button"
@@ -160,7 +157,6 @@ const Sidebar = ({
         </motion.button>
       </div>
 
-      {/* NAVIGATION */}
       <div className="flex-1 overflow-y-auto px-3">
         <AnimatePresence>
           {expanded && (
@@ -236,9 +232,7 @@ const Sidebar = ({
         </nav>
       </div>
 
-      {/* BOTTOM SECTION */}
       <div className="mt-auto shrink-0 border-t border-slate-200/80 p-3">
-        {/* INTERVIEW COINS */}
         <motion.div
           onClick={() => navigate("/pricing")}
           whileHover={{ y: -2 }}
@@ -280,7 +274,6 @@ const Sidebar = ({
           )}
         </motion.div>
 
-        {/* USER PROFILE */}
         <div
           className={`flex items-center ${
             expanded ? "gap-3" : "justify-center"
@@ -328,17 +321,26 @@ const Sidebar = ({
 
   return (
     <>
-      {/* DESKTOP SIDEBAR */}
+      {/* Keeps space for the fixed desktop sidebar */}
+      <motion.div
+        aria-hidden="true"
+        initial={false}
+        animate={{ width: sidebarWidth }}
+        transition={{ duration: 0.3, ease: "easeInOut" }}
+        className="hidden h-screen shrink-0 md:block"
+      />
+
+      {/* Fixed desktop sidebar */}
       <motion.aside
         initial={false}
-        animate={{ width: sidebarOpen ? 312 : 88 }}
+        animate={{ width: sidebarWidth }}
         transition={{ duration: 0.3, ease: "easeInOut" }}
-        className="sticky top-0 hidden h-screen shrink-0 overflow-hidden border-r border-slate-200/80 bg-white md:block"
+        className="fixed inset-y-0 left-0 z-30 hidden h-screen overflow-hidden border-r border-slate-200/80 bg-white md:block"
       >
         {renderSidebarContent(sidebarOpen)}
       </motion.aside>
 
-      {/* MOBILE MENU BUTTON */}
+      {/* Mobile menu */}
       <motion.button
         type="button"
         whileTap={{ scale: 0.92 }}
@@ -349,11 +351,9 @@ const Sidebar = ({
         <FiMenu className="text-xl" />
       </motion.button>
 
-      {/* MOBILE SIDEBAR AND GLASS BACKDROP */}
       <AnimatePresence>
         {mobileOpen && (
           <>
-            {/* Glass backdrop: click anywhere outside to close */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -363,7 +363,6 @@ const Sidebar = ({
               className="fixed inset-0 z-50 cursor-pointer bg-slate-900/25 backdrop-blur-md md:hidden"
             />
 
-            {/* Mobile drawer */}
             <motion.aside
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}

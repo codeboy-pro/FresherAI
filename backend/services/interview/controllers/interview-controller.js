@@ -39,8 +39,7 @@ export const startInterview = async (req, res) => {
       status: "in-progress",
     });
 
-
-  await   redis.del(`interviews:${userId}`);
+    await redis.del(`interviews:${userId}`);
 
     return res.status(200).json({
       success: true,
@@ -119,8 +118,8 @@ export const submitAnswer = async (req, res) => {
       interview.strengths = result.report.strengths;
       interview.weaknesses = result.report.weaknesses;
       interview.recommendations = result.report.recommendations;
-  await redis.del(`interviews:${userId}`);
-        
+      await redis.del(`interviews:${userId}`);
+
       await interview.save();
       return res.status(200).json({
         success: true,
@@ -131,8 +130,7 @@ export const submitAnswer = async (req, res) => {
     }
 
     await interview.save();
-  await redis.del(`interviews:${userId}`);
-
+    await redis.del(`interviews:${userId}`);
 
     return res.status(200).json({
       success: true,
@@ -179,155 +177,160 @@ export const getInterview = async (req, res) => {
   }
 };
 
+export const getAllInterviews = async (req, res) => {
+  try {
+    const userId = req.headers["x-user-id"];
 
-export const getAllInterviews=async(req,res)=>{
-     try{
-      const userId = req.headers["x-user-id"];
-      const cache= await redis.get(`interviews:${userId}`);
-      if(cache){
-        console.log("Data served from Redis");
-        return res.status(200).json(JSON.parse(cache));
+    const cache = await redis.get(`interviews:${userId}`);
+
+    if (cache) {
+      console.log("Data served from Redis");
+      return res.status(200).json(JSON.parse(cache));
+    }
+
+    const interviews = await Interview.find({ userId }).sort({
+      createdAt: -1,
+    });
+
+    const completed = interviews.filter(
+      (interview) => interview.status === "completed",
+    );
+
+    const totalQuestions = interviews.reduce(
+      (sum, interview) => sum + (interview.questions?.length || 0),
+      0,
+    );
+
+    const averageScore =
+      completed.length > 0
+        ? Number(
+            (
+              completed.reduce(
+                (sum, interview) => sum + (interview.overallScore || 0),
+                0,
+              ) / completed.length
+            ).toFixed(1),
+          )
+        : 0;
+
+    const getAverageData = (list) => {
+      const emptyData = [
+        { skill: "Correctness", score: 0 },
+        { skill: "Clarity", score: 0 },
+        { skill: "Relevance", score: 0 },
+        { skill: "Detail", score: 0 },
+        { skill: "Efficiency", score: 0 },
+        { skill: "Communication", score: 0 },
+        { skill: "Problem Solving", score: 0 },
+        { skill: "Creativity", score: 0 },
+      ];
+
+      const questionCount = list.reduce(
+        (sum, interview) => sum + (interview.questions?.length || 0),
+        0,
+      );
+
+      if (!questionCount) {
+        return emptyData;
       }
 
-      const interviews=await Interview.find({userId}).sort({createdAt:-1});
-      const completed=interviews.filter((item)=>item.status==="completed");
-        const totalQuestions=interviews.reduce((sum,item)=>sum+item.questions.length,0);
+      const total = {
+        correctness: 0,
+        clarity: 0,
+        relevance: 0,
+        detail: 0,
+        efficiency: 0,
+        communication: 0,
+        problemSolving: 0,
+        creativity: 0,
+      };
 
+      list.forEach((interview) => {
+        interview.questions.forEach((question) => {
+          const feedback = question.feedback || {};
 
+          total.correctness += feedback.correctness || 0;
+          total.clarity += feedback.clarity || 0;
+          total.relevance += feedback.relevance || 0;
+          total.detail += feedback.detail || 0;
+          total.efficiency += feedback.efficiency || 0;
+          total.communication += feedback.communication || 0;
+          total.problemSolving += feedback.problemSolving || 0;
+          total.creativity += feedback.creativity || 0;
+        });
+      });
 
-       const avgrageScore=completed.length>0? Number(
-        (completed.reduce((sum,item)=>sum+item.overallScore,0)/completed.length).toFixed(1)
-       ): 0;
-    
-       const stats = {
-         totalInterviews: interviews.length,
-         totalQuestions,
-         completed: completed.length,
-         avgrageScore
-       };
-        const getAverageData=async (list)=>{
-          if(!list.length){
-            return [
-              { skill: "Correctness", score: 0 },
-              { skill: "Clarity", score: 0 },
-              { skill: "Relevance", score: 0 },
-              { skill: "Detail", score: 0 },
-              { skill: "Efficiency", score: 0 },
-              { skill: "Communication", score: 0 },
-              { skill: "Problem Solving", score: 0 },
-              { skill: "Creativity", score: 0 },
-            ];
-          }
+      return [
+        {
+          skill: "Correctness",
+          score: Math.round(total.correctness / questionCount),
+        },
+        {
+          skill: "Clarity",
+          score: Math.round(total.clarity / questionCount),
+        },
+        {
+          skill: "Relevance",
+          score: Math.round(total.relevance / questionCount),
+        },
+        {
+          skill: "Detail",
+          score: Math.round(total.detail / questionCount),
+        },
+        {
+          skill: "Efficiency",
+          score: Math.round(total.efficiency / questionCount),
+        },
+        {
+          skill: "Communication",
+          score: Math.round(total.communication / questionCount),
+        },
+        {
+          skill: "Problem Solving",
+          score: Math.round(total.problemSolving / questionCount),
+        },
+        {
+          skill: "Creativity",
+          score: Math.round(total.creativity / questionCount),
+        },
+      ];
+    };
 
+    const technicalInterviews = completed.filter(
+      (interview) => interview.type === "technical",
+    );
 
-          const total={
-            correctness:0,
-            clarity:0,
-            relevance:0,
-            detail:0,
-            efficiency:0,
-            communication:0,
-            problemSolving:0,
-            creativity:0
-          }
-               list.forEach((interview)=>{
-                   interview.questions.forEach((q)=>{
-                    total.correctness+=q.feedback.correctness || 0;
-                    total.clarity += q.feedback.clarity || 0;
-                    total.relevance += q.feedback.relevance || 0;
-                    total.detail += q.feedback.detail || 0;
-                    total.efficiency += q.feedback.efficiency || 0;
-                    total.communication += q.feedback.communication || 0;
-                    total.problemSolving += q.feedback.problemSolving || 0;
-                    total.creativity += q.feedback.creativity || 0;
+    const hrInterviews = completed.filter(
+      (interview) => interview.type === "hr",
+    );
 
-                   })
-               })
-          const count=list.reduce((sum,item)=>sum+item.questions.length,0);
-          if(count===0){
-            return [
-                 {skill:"Correctness",score:0},
-                  {skill:"Clarity",score:0},
-                  {skill:"Relevance",score:0},
-                  {skill:"Detail",score:0},
-                  {skill:"Efficiency",score:0},
-                  {skill:"Communication",score:0},
-                  {skill:"Problem Solving",score:0},
-                  {skill:"Creativity",score:0}
+    const technicalData = getAverageData(technicalInterviews);
+    const hrData = getAverageData(hrInterviews);
 
-            ];
-          }
+    const payload = {
+      success: true,
+      interviews,
+      stats: {
+        totalInterviews: interviews.length,
+        totalQuestions,
+        completed: completed.length,
+        averageScore,
+      },
+      technicalData,
+      hrData,
+      technicalCount: technicalInterviews.length,
+      hrCount: hrInterviews.length,
+    };
 
-          return [
-            {
-              skill: "Correctness",
-              score: Math.round(total.correctness / count) ,
-            }
-            ,
-            {
-              skill: "Clarity",
-              score: Math.round(total.clarity / count)  ,
-            },
-            {
-              skill: "Relevance",
-              score: Math.round(total.relevance / count)  ,
-            },
-            {
-              skill: "Detail",
-              score: Math.round((total.detail / count) ),
-            },
-            {
-              skill: "Efficiency",
-              score: Math.round((total.efficiency / count) ) ,
-            },
-            {
-              skill: "Communication",
-              score: Math.round(total.communication / count)  ,
-            },
-            {
-              skill: "Problem Solving",
-              score: Math.round(total.problemSolving / count) ,
-            },
-            {
-              skill: "Creativity",
-              score: Math.round(total.creativity / count) ,
-            }
-          ]
+    await redis.set(`interviews:${userId}`, JSON.stringify(payload), "EX", 600);
 
+    return res.status(200).json(payload);
+  } catch (error) {
+    console.error("Failed to fetch interviews:", error);
 
-
-
-          const technicalInterviews=completed.filter((item)=>item.type==="technical");
-          const HrInterviews = completed.filter(
-            (item) => item.type === "hr",
-          );
-
-        await getAverageData(technicalInterviews);
-        const hrData=getAverageData(HrInterviews);
-  const technicalCount=technicalInterviews.length;
-  const hrCount=HrInterviews.length;
-const payload={
-  success:true,
-  interviews,
-  stats,
-  technicalData,
-  hrData,
-  technicalCount,
-  hrCount,
-  
-}
-
-await redis.set(`interviews:${userId}`,JSON.stringify(payload),"EX",600);
-return res.status(200).json(payload);
-
-        } 
-
-     }catch(error){
-console.log(error);
-return res.status(500).json({
-  success:false,
-  message:error.message || "Failed to fetch interviews"
-})
-
-     }
-}
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to fetch interviews",
+    });
+  }
+};
