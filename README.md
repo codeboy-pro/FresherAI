@@ -41,6 +41,8 @@ The project foundation currently includes:
 - [x] Responsive dashboard shell with expandable desktop navigation and mobile sidebar drawer.
 - [x] User profile details and interview-coin balance display.
 - [x] Logout interface.
+- [x] Interview statistics, refresh and error states, and separate technical and HR performance charts.
+- [ ] Verify dashboard data end to end; the current question count includes all generated questions, not just answered questions.
 
 ### 📄 AI Resume Scorer
 
@@ -85,9 +87,19 @@ The project foundation currently includes:
 
 - [x] Answer submission, per-question feedback, question progression, and completed-interview report UI.
 - [x] Browser speech synthesis and speech recognition, a countdown with automatic submission, webcam preview, and a code editor.
-- [ ] Interview history and dashboard statistics are being integrated and need route-order verification.
+- [x] Interview history and statistics endpoint with per-user Redis caching and cache invalidation on interview changes.
 
 > 🚧 The interview workflow still needs end-to-end testing and production hardening. Browser speech and camera features depend on browser support and permissions.
+
+### 🗺️ Roadmap Service (in progress)
+
+- [x] Express service, MongoDB connection and model, and authenticated gateway proxy.
+- [x] Roadmap-generation agent and prompt using target role, target package, and optional resume context.
+- [x] Resource agent that requests documentation links and searches YouTube for each module.
+- [x] LangGraph state definition.
+- [ ] Connect the agents into a graph and expose generation and persistence endpoints; add the frontend workflow. The service currently exposes only a root response.
+
+Generated article links and video results need verification before they are presented as trusted learning resources.
 
 ---
 
@@ -96,39 +108,22 @@ The project foundation currently includes:
 FresherAI follows a microservices-based architecture where the API Gateway acts as the single entry point for frontend requests.
 
 ```text
-                    🌐 React Client :5173
-                            |
-                            | Firebase Google Sign-in
-                            | ID Token
-                            ▼
-                    🚪 API Gateway :6000
-                            |
-             ┌──────────────┼─────────────────┐
-             |              |                 |
-             ▼              ▼                 ▼
-       🔐 Auth Service  📄 Resume Service  🤖 Interview Service
-          :6001            :8003              :6003
-             |              |                 |
-       ┌─────┴─────┐   ┌────┴────┐        ┌───┴────┐
-       |           |   |         |        |        |
-       ▼           ▼   ▼         ▼        ▼        ▼
-    Firebase   MongoDB MongoDB  Redis   MongoDB  Groq AI
-     Admin     Users   Resume   Cache   Records  /LangChain
-       |                |
-       ▼                ▼
-    Verify       PDF Extraction
-    ID Token          |
-                      ▼
-                 Groq/LangChain
-                 Resume Agent
+React client :5173 → API Gateway :6000
+                        ├─ Auth Service :6001 → Firebase, MongoDB, Redis
+                        ├─ Resume Service :8003 → MongoDB, Redis, Groq
+                        ├─ Interview Service :6003 → MongoDB, Redis, Groq
+                        └─ Roadmap Service :6004 → MongoDB, Groq, YouTube API
 ```
+
+The roadmap agents and model are scaffolding and are not yet connected to an API workflow.
 
 ### 🔍 Architecture Highlights
 
 - **API Gateway:** Centralized entry point for routing and authentication middleware.
 - **Auth Service:** Handles Firebase token verification, user management, and Redis-backed sessions.
 - **Resume Service:** Handles PDF extraction, AI-powered resume analysis, and result storage.
-- **Interview Service:** Foundation for AI-generated interview questions, feedback, and summaries.
+- **Interview Service:** Generates interview questions, feedback, summaries, and dashboard analytics.
+- **Roadmap Service:** Early roadmap and learning-resource generation components; graph and API integration are pending.
 - **MongoDB:** Persistent storage for user profiles, resume analyses, and interview records.
 - **Redis:** Session management and resume-analysis caching.
 - **Groq + LangChain:** Powers LLM-based resume analysis and interview-related AI capabilities.
@@ -173,7 +168,11 @@ FresherAI/
 │       │   └── models/          # Interview schema
 │       │
 │       ├── billing/             # Planned
-│       └── roadmap/             # Planned
+│       └── roadmap/             # Roadmap service foundation
+│           ├── agents/          # Roadmap and resource agents
+│           ├── configs/         # MongoDB, LLM, prompt and YouTube search
+│           ├── graph/           # State definition; workflow pending
+│           └── models/          # Roadmap and module schemas
 │
 └── frontend/
     │
@@ -222,6 +221,7 @@ PORT=6000
 AUTH_SERVICE_URL=http://localhost:6001
 RESUME_SERVICE_URL=http://localhost:8003
 INTERVIEW_SERVICE_URL=http://localhost:6003
+ROADMAP_SERVICE_URL=http://localhost:6004
 ```
 
 **📂 `backend/services/auth/.env`**
@@ -252,6 +252,17 @@ PORT=6003
 MONGODB_URI=your_mongodb_connection_string
 GROQ_API_KEY=your_groq_api_key
 ```
+
+**📂 `backend/services/roadmap/.env`**
+
+```env
+PORT=6004
+MONGODB_URI=your_mongodb_connection_string
+GROQ_API_KEY=your_groq_api_key
+YOUTUBE_API_KEY=your_youtube_data_api_key
+```
+
+The YouTube key is used by the resource agent once the roadmap workflow is connected.
 
 **🔥 Firebase Admin Configuration**
 
@@ -325,6 +336,17 @@ npm install
 npm run dev
 ```
 
+### 9️⃣ Start the Roadmap Service
+
+```bash
+cd backend/services/roadmap
+
+npm install
+npm run dev
+```
+
+The root endpoint responds, but roadmap generation is not yet exposed.
+
 ---
 
 ## 🌐 Application URLs
@@ -336,6 +358,7 @@ npm run dev
 | Auth Service      | http://localhost:6001 | `6001` |
 | Resume Service    | http://localhost:8003 | `8003` |
 | Interview Service | http://localhost:6003 | `6003` |
+| Roadmap Service   | http://localhost:6004 | `6004` |
 
 ### ❤️ Current Health Checks
 
@@ -361,6 +384,7 @@ The following endpoints are currently part of the implemented API.
 | `/api/auth/user-coins`   | `POST` | Deducts interview coins for actions such as resume downloads.               |
 | `/api/interview/start`   | `POST` | Generates questions and creates an authenticated interview session.         |
 | `/api/interview/answer`  | `POST` | Saves an answer, evaluates it, and advances the interview.                  |
+| `/api/interview/all`     | `GET`  | Returns the user’s interviews, aggregate statistics, and HR/technical performance data. |
 | `/api/interview/:id`     | `GET`  | Retrieves an authenticated user’s interview and current report data.        |
 
 ### 📤 Authentication Flow
@@ -430,13 +454,13 @@ The following areas still need attention:
 - [ ] Correct cookie options to `httpOnly` and `sameSite`; enable secure cookies in production.
 - [ ] Align the frontend Axios base URL (`http://localhost:8000`) with the API Gateway port (`6000`).
 - [ ] Add input validation, user-friendly authentication errors, and API tests.
-- [ ] Complete Roadmap Builder functionality.
+- [ ] Connect the roadmap agents to a graph, add generation and persistence endpoints, validate AI output and resource links, and build the Roadmap Builder UI.
 - [ ] Test Resume Scorer with invalid PDFs, failed uploads, and replacement analyses.
 - [ ] Add formal schema validation and automated tests for malformed LLM responses.
 - [ ] Persist Resume Builder form data in the backend.
 - [ ] Add request validation and automated tests for interview authorization and invalid payloads.
 - [ ] Test the connected interview UI, answer submission, timer expiry, feedback, and report flow end to end.
-- [ ] Fix interview history route ordering: `/all` currently follows `/:id` and can be interpreted as an interview ID.
+- [ ] Test interview analytics and cache invalidation; the dashboard labels all generated questions as solved, including unanswered questions.
 - [ ] Add interrupted-interview recovery and resume-context integration.
 
 ---
@@ -452,7 +476,7 @@ The next development milestones are:
 | 3        | Persist Resume Builder data in the backend           | 🔄 Pending |
 | 4        | Add interview validation and automated tests         | 🔄 Pending |
 | 5        | Test and harden AI-powered mock interview UI          | 🔄 Pending |
-| 6        | Build Roadmap Builder workflow                       | 🔄 Pending |
+| 6        | Connect Roadmap Service agents and build the UI      | 🔄 In progress |
 | 7        | Develop Billing Service                              | 📌 Planned |
 
 ---
@@ -517,7 +541,7 @@ FresherAI aims to become a complete AI-powered interview preparation ecosystem w
 
 **FresherAI is actively under development.**
 
-The authentication foundation, resume analysis workflow, resume builder, and first end-to-end interview backend workflow are in place. More frontend interview features and production hardening are being developed incrementally.
+The authentication foundation, resume analysis, resume builder, interview workflow, and dashboard analytics are implemented. The Roadmap Service has an early backend foundation; its graph, API workflow, and UI remain to be built. End-to-end testing and production hardening are ongoing.
 
 <p align="center">
   <b>🚀 Building smarter interview preparation, one feature at a time!</b>
