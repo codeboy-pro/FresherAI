@@ -96,8 +96,11 @@ The project foundation currently includes:
 - [x] Express service, MongoDB connection and model, and authenticated gateway proxy.
 - [x] Roadmap-generation agent and prompt using target role, target package, and optional resume context.
 - [x] Resource agent that requests documentation links and searches YouTube for each module.
-- [x] LangGraph state definition.
-- [ ] Connect the agents into a graph and expose generation and persistence endpoints; add the frontend workflow. The service currently exposes only a root response.
+- [x] LangGraph workflow connecting roadmap generation to resource enrichment.
+- [x] Generation and user-scoped retrieval endpoints with MongoDB persistence and one-hour Redis caching.
+- [x] Protected `/roadmap` page with role, target package, optional resume, and generation controls.
+- [ ] Render generated results and history, and test the complete workflow. The page currently fetches history and stores results without displaying them.
+- [ ] Make coin charging reliable: the frontend requests 10 coins before generation, so a failed request can still leave the user charged.
 
 Generated article links and video results need verification before they are presented as trusted learning resources.
 
@@ -112,10 +115,10 @@ React client :5173 → API Gateway :6000
                         ├─ Auth Service :6001 → Firebase, MongoDB, Redis
                         ├─ Resume Service :8003 → MongoDB, Redis, Groq
                         ├─ Interview Service :6003 → MongoDB, Redis, Groq
-                        └─ Roadmap Service :6004 → MongoDB, Groq, YouTube API
+                        └─ Roadmap Service :6004 → MongoDB, Redis, Groq, YouTube API
 ```
 
-The roadmap agents and model are scaffolding and are not yet connected to an API workflow.
+The Roadmap Service connects its agents to generation and retrieval endpoints; its result and history views are still in progress.
 
 ### 🔍 Architecture Highlights
 
@@ -123,9 +126,9 @@ The roadmap agents and model are scaffolding and are not yet connected to an API
 - **Auth Service:** Handles Firebase token verification, user management, and Redis-backed sessions.
 - **Resume Service:** Handles PDF extraction, AI-powered resume analysis, and result storage.
 - **Interview Service:** Generates interview questions, feedback, summaries, and dashboard analytics.
-- **Roadmap Service:** Early roadmap and learning-resource generation components; graph and API integration are pending.
+- **Roadmap Service:** Generates and stores user-owned learning roadmaps and suggests resources through an agent workflow.
 - **MongoDB:** Persistent storage for user profiles, resume analyses, and interview records.
-- **Redis:** Session management and resume-analysis caching.
+- **Redis:** Session management and caching for resume analysis, interview analytics, and roadmaps.
 - **Groq + LangChain:** Powers LLM-based resume analysis and interview-related AI capabilities.
 
 The independent service architecture makes it easier to introduce new features without putting every responsibility into a single backend application.
@@ -168,10 +171,12 @@ FresherAI/
 │       │   └── models/          # Interview schema
 │       │
 │       ├── billing/             # Planned
-│       └── roadmap/             # Roadmap service foundation
+│       └── roadmap/             # AI roadmap service
 │           ├── agents/          # Roadmap and resource agents
 │           ├── configs/         # MongoDB, LLM, prompt and YouTube search
-│           ├── graph/           # State definition; workflow pending
+│           ├── graph/           # Agent workflow and state
+│           ├── controllers/     # Generation, retrieval and caching
+│           ├── routes/          # Roadmap API routes
 │           └── models/          # Roadmap and module schemas
 │
 └── frontend/
@@ -258,11 +263,12 @@ GROQ_API_KEY=your_groq_api_key
 ```env
 PORT=6004
 MONGODB_URI=your_mongodb_connection_string
+REDIS_URL=redis://localhost:6379
 GROQ_API_KEY=your_groq_api_key
 YOUTUBE_API_KEY=your_youtube_data_api_key
 ```
 
-The YouTube key is used by the resource agent once the roadmap workflow is connected.
+The resource agent uses the YouTube key to search for learning videos.
 
 **🔥 Firebase Admin Configuration**
 
@@ -345,7 +351,7 @@ npm install
 npm run dev
 ```
 
-The root endpoint responds, but roadmap generation is not yet exposed.
+The service exposes generation and retrieval routes through the authenticated gateway.
 
 ---
 
@@ -386,6 +392,9 @@ The following endpoints are currently part of the implemented API.
 | `/api/interview/answer`  | `POST` | Saves an answer, evaluates it, and advances the interview.                  |
 | `/api/interview/all`     | `GET`  | Returns the user’s interviews, aggregate statistics, and HR/technical performance data. |
 | `/api/interview/:id`     | `GET`  | Retrieves an authenticated user’s interview and current report data.        |
+| `/api/roadmap/generate` | `POST` | Generates and saves a roadmap for the authenticated user.                    |
+| `/api/roadmap/all`      | `GET`  | Lists the authenticated user’s saved roadmaps.                              |
+| `/api/roadmap/:id`      | `GET`  | Retrieves one of the authenticated user’s roadmaps.                         |
 
 ### 📤 Authentication Flow
 
@@ -445,6 +454,12 @@ Submit each answer with the returned interview ID:
 
 The service returns the next question until the final answer. The final response includes the completed interview report generated by the summary agent.
 
+### 🗺️ Roadmap Generation Flow
+
+The protected Roadmap Builder accepts a target role and package, with optional resume context. It requests a 10-coin deduction, then calls `POST /api/roadmap/generate`. The authenticated service validates the request, runs the roadmap and resource agents in sequence, saves the result to MongoDB, and returns it. Individual roadmaps and user lists are cached in Redis for one hour; creating a roadmap invalidates the list cache.
+
+The result and history views are not yet implemented. The coin deduction happens before generation, so a failed generation may still cost coins. The flow needs end-to-end testing.
+
 ---
 
 ## 🚧 Known Issues & Work in Progress
@@ -454,7 +469,9 @@ The following areas still need attention:
 - [ ] Correct cookie options to `httpOnly` and `sameSite`; enable secure cookies in production.
 - [ ] Align the frontend Axios base URL (`http://localhost:8000`) with the API Gateway port (`6000`).
 - [ ] Add input validation, user-friendly authentication errors, and API tests.
-- [ ] Connect the roadmap agents to a graph, add generation and persistence endpoints, validate AI output and resource links, and build the Roadmap Builder UI.
+- [ ] Render roadmap results and history, refresh history after generation, and test the full workflow.
+- [ ] Move roadmap charging into a reliable server-side workflow and handle generation failures.
+- [ ] Validate generated roadmap content and verify AI-generated article and video links.
 - [ ] Test Resume Scorer with invalid PDFs, failed uploads, and replacement analyses.
 - [ ] Add formal schema validation and automated tests for malformed LLM responses.
 - [ ] Persist Resume Builder form data in the backend.
@@ -476,7 +493,7 @@ The next development milestones are:
 | 3        | Persist Resume Builder data in the backend           | 🔄 Pending |
 | 4        | Add interview validation and automated tests         | 🔄 Pending |
 | 5        | Test and harden AI-powered mock interview UI          | 🔄 Pending |
-| 6        | Connect Roadmap Service agents and build the UI      | 🔄 In progress |
+| 6        | Complete Roadmap Builder views and reliable charging | 🔄 In progress |
 | 7        | Develop Billing Service                              | 📌 Planned |
 
 ---
@@ -541,7 +558,7 @@ FresherAI aims to become a complete AI-powered interview preparation ecosystem w
 
 **FresherAI is actively under development.**
 
-The authentication foundation, resume analysis, resume builder, interview workflow, and dashboard analytics are implemented. The Roadmap Service has an early backend foundation; its graph, API workflow, and UI remain to be built. End-to-end testing and production hardening are ongoing.
+The authentication foundation, resume analysis, resume builder, interview workflow, dashboard analytics, and roadmap generation API are implemented. The Roadmap Builder UI needs result and history views, and its coin flow needs hardening. End-to-end testing and production hardening are ongoing.
 
 <p align="center">
   <b>🚀 Building smarter interview preparation, one feature at a time!</b>
