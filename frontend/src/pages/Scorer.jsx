@@ -397,7 +397,6 @@ const Scorer = ({ user, setUser }) => {
       setIsReuploading(false);
     } catch (error) {
       console.error("Resume upload failed:", error);
-
       setUploadError(
         error?.response?.data?.message ||
           "Unable to analyze your resume. Please try again.",
