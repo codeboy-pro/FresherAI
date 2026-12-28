@@ -9,7 +9,8 @@ app.use(express.json());
 
 const PORT = process.env.PORT || 6004;
 
-app.use("/",roadmapRouter)
+app.use("/",roadmapRouter);
+
 
 app.listen(PORT, () => {
   console.log(`Roadmap service is running on port ${PORT}`);
