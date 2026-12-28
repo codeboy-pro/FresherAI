@@ -7,3 +7,7 @@ In backend:
 
 In frontend:
          npm run dev
+
+
+
+         6:12 hr 

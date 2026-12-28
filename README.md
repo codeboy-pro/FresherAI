@@ -99,10 +99,19 @@ The project foundation currently includes:
 - [x] LangGraph workflow connecting roadmap generation to resource enrichment.
 - [x] Generation and user-scoped retrieval endpoints with MongoDB persistence and one-hour Redis caching.
 - [x] Protected `/roadmap` page with role, target package, optional resume, and generation controls.
-- [ ] Render generated results and history, and test the complete workflow. The page currently fetches history and stores results without displaying them.
+- [x] Roadmap results with expandable modules, descriptions, difficulty, duration, and HTTP(S) resource links.
+- [x] History drawer with loading, empty, error and retry states, saved-roadmap selection, and refresh after generation.
+- [ ] Test the complete generation and history workflow.
 - [ ] Make coin charging reliable: the frontend requests 10 coins before generation, so a failed request can still leave the user charged.
 
 Generated article links and video results need verification before they are presented as trusted learning resources.
+
+### 💳 Billing Service (in progress)
+
+- [x] Express service with MongoDB connection, billing model, Razorpay configuration, and an authenticated gateway proxy.
+- [x] Controller scaffolding for a starter plan (₹199 for 300 coins), order creation, and payment-signature verification.
+- [ ] Add service routes and checkout integration. The service currently exposes only a root response; the controllers are not mounted.
+- [ ] Credit coins after verified payment and add ownership checks, safe repeat processing, and payment failure handling before enabling purchases. The existing controller does not credit the user balance.
 
 ---
 
@@ -115,10 +124,11 @@ React client :5173 → API Gateway :6000
                         ├─ Auth Service :6001 → Firebase, MongoDB, Redis
                         ├─ Resume Service :8003 → MongoDB, Redis, Groq
                         ├─ Interview Service :6003 → MongoDB, Redis, Groq
-                        └─ Roadmap Service :6004 → MongoDB, Redis, Groq, YouTube API
+                        ├─ Roadmap Service :6004 → MongoDB, Redis, Groq, YouTube API
+                        └─ Billing Service :6005 → MongoDB, Razorpay (in progress)
 ```
 
-The Roadmap Service connects its agents to generation and retrieval endpoints; its result and history views are still in progress.
+Roadmap results and saved history have frontend views. Billing controllers exist but are not yet exposed by service routes.
 
 ### 🔍 Architecture Highlights
 
@@ -127,6 +137,7 @@ The Roadmap Service connects its agents to generation and retrieval endpoints; i
 - **Resume Service:** Handles PDF extraction, AI-powered resume analysis, and result storage.
 - **Interview Service:** Generates interview questions, feedback, summaries, and dashboard analytics.
 - **Roadmap Service:** Generates and stores user-owned learning roadmaps and suggests resources through an agent workflow.
+- **Billing Service:** Early Razorpay order and payment-verification components; checkout and coin crediting remain unfinished.
 - **MongoDB:** Persistent storage for user profiles, resume analyses, and interview records.
 - **Redis:** Session management and caching for resume analysis, interview analytics, and roadmaps.
 - **Groq + LangChain:** Powers LLM-based resume analysis and interview-related AI capabilities.
@@ -170,7 +181,11 @@ FresherAI/
 │       │   ├── routes/          # Interview API routes
 │       │   └── models/          # Interview schema
 │       │
-│       ├── billing/             # Planned
+│       ├── billing/             # Billing service foundation
+│       │   ├── config/          # MongoDB and Razorpay configuration
+│       │   ├── controllers/     # Order and verification scaffolding
+│       │   └── modles/          # Billing schema (current directory name)
+│       │
 │       └── roadmap/             # AI roadmap service
 │           ├── agents/          # Roadmap and resource agents
 │           ├── configs/         # MongoDB, LLM, prompt and YouTube search
@@ -227,6 +242,7 @@ AUTH_SERVICE_URL=http://localhost:6001
 RESUME_SERVICE_URL=http://localhost:8003
 INTERVIEW_SERVICE_URL=http://localhost:6003
 ROADMAP_SERVICE_URL=http://localhost:6004
+BILLING_SERVICE_URL=http://localhost:6005
 ```
 
 **📂 `backend/services/auth/.env`**
@@ -269,6 +285,17 @@ YOUTUBE_API_KEY=your_youtube_data_api_key
 ```
 
 The resource agent uses the YouTube key to search for learning videos.
+
+**📂 `backend/services/billing/.env`**
+
+```env
+PORT=6005
+MONGODB_URI=your_mongodb_connection_string
+RAZORPAY_KEY_ID=your_razorpay_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_key_secret
+```
+
+Billing routes and checkout are not yet connected.
 
 **🔥 Firebase Admin Configuration**
 
@@ -353,6 +380,17 @@ npm run dev
 
 The service exposes generation and retrieval routes through the authenticated gateway.
 
+### 🔟 Start the Billing Service
+
+```bash
+cd backend/services/billing
+
+npm install
+npm run dev
+```
+
+The service currently exposes only its root response.
+
 ---
 
 ## 🌐 Application URLs
@@ -365,6 +403,7 @@ The service exposes generation and retrieval routes through the authenticated ga
 | Resume Service    | http://localhost:8003 | `8003` |
 | Interview Service | http://localhost:6003 | `6003` |
 | Roadmap Service   | http://localhost:6004 | `6004` |
+| Billing Service   | http://localhost:6005 | `6005` |
 
 ### ❤️ Current Health Checks
 
@@ -458,7 +497,7 @@ The service returns the next question until the final answer. The final response
 
 The protected Roadmap Builder accepts a target role and package, with optional resume context. It requests a 10-coin deduction, then calls `POST /api/roadmap/generate`. The authenticated service validates the request, runs the roadmap and resource agents in sequence, saves the result to MongoDB, and returns it. Individual roadmaps and user lists are cached in Redis for one hour; creating a roadmap invalidates the list cache.
 
-The result and history views are not yet implemented. The coin deduction happens before generation, so a failed generation may still cost coins. The flow needs end-to-end testing.
+The result view displays an overview and expandable modules; the history drawer can reload saved roadmaps and refreshes after generation. The coin deduction happens before generation, so a failed generation may still cost coins. The flow needs end-to-end testing.
 
 ---
 
@@ -469,8 +508,9 @@ The following areas still need attention:
 - [ ] Correct cookie options to `httpOnly` and `sameSite`; enable secure cookies in production.
 - [ ] Align the frontend Axios base URL (`http://localhost:8000`) with the API Gateway port (`6000`).
 - [ ] Add input validation, user-friendly authentication errors, and API tests.
-- [ ] Render roadmap results and history, refresh history after generation, and test the full workflow.
+- [ ] Test roadmap generation, result rendering, resource links, history selection, and cache refresh end to end.
 - [ ] Move roadmap charging into a reliable server-side workflow and handle generation failures.
+- [ ] Connect billing routes and checkout; implement coin crediting, payment ownership checks, and safe repeat processing, then test payment failures and retries.
 - [ ] Validate generated roadmap content and verify AI-generated article and video links.
 - [ ] Test Resume Scorer with invalid PDFs, failed uploads, and replacement analyses.
 - [ ] Add formal schema validation and automated tests for malformed LLM responses.
@@ -493,8 +533,8 @@ The next development milestones are:
 | 3        | Persist Resume Builder data in the backend           | 🔄 Pending |
 | 4        | Add interview validation and automated tests         | 🔄 Pending |
 | 5        | Test and harden AI-powered mock interview UI          | 🔄 Pending |
-| 6        | Complete Roadmap Builder views and reliable charging | 🔄 In progress |
-| 7        | Develop Billing Service                              | 📌 Planned |
+| 6        | Test Roadmap Builder and make charging reliable      | 🔄 In progress |
+| 7        | Connect and harden Billing Service                   | 🔄 In progress |
 
 ---
 
@@ -530,6 +570,7 @@ The next development milestones are:
 - LangChain
 - Firebase Authentication
 - Firebase Admin SDK
+- Razorpay SDK (billing integration in progress)
 
 ### 🔧 Development Tools
 
@@ -558,7 +599,7 @@ FresherAI aims to become a complete AI-powered interview preparation ecosystem w
 
 **FresherAI is actively under development.**
 
-The authentication foundation, resume analysis, resume builder, interview workflow, dashboard analytics, and roadmap generation API are implemented. The Roadmap Builder UI needs result and history views, and its coin flow needs hardening. End-to-end testing and production hardening are ongoing.
+The authentication foundation, resume analysis, resume builder, interview workflow, dashboard analytics, and roadmap generation with result and history views are implemented. Billing has initial service and controller scaffolding, while checkout and coin crediting remain unfinished. End-to-end testing and production hardening are ongoing.
 
 <p align="center">
   <b>🚀 Building smarter interview preparation, one feature at a time!</b>
