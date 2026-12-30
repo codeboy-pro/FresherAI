@@ -102,16 +102,19 @@ The project foundation currently includes:
 - [x] Roadmap results with expandable modules, descriptions, difficulty, duration, and HTTP(S) resource links.
 - [x] History drawer with loading, empty, error and retry states, saved-roadmap selection, and refresh after generation.
 - [ ] Test the complete generation and history workflow.
-- [ ] Make coin charging reliable: the frontend requests 10 coins before generation, so a failed request can still leave the user charged.
+- [ ] Make coin charging reliable: the frontend requests 20 coins before generation, so a failed request can still leave the user charged.
 
 Generated article links and video results need verification before they are presented as trusted learning resources.
 
 ### 💳 Billing Service (in progress)
 
 - [x] Express service with MongoDB connection, billing model, Razorpay configuration, and an authenticated gateway proxy.
-- [x] Controller scaffolding for a starter plan (₹199 for 300 coins), order creation, and payment-signature verification.
-- [ ] Add service routes and checkout integration. The service currently exposes only a root response; the controllers are not mounted.
-- [ ] Credit coins after verified payment and add ownership checks, safe repeat processing, and payment failure handling before enabling purchases. The existing controller does not credit the user balance.
+- [x] Starter plan configuration (₹199 for 300 coins), order creation and payment-signature verification controllers, mounted behind billing routes.
+- [x] Protected `/billing` page, sidebar navigation, and checkout handler that attempts verification followed by coin crediting.
+- [ ] Complete the purchase UI and checkout integration: pricing cards are commented out, and the frontend does not load the Razorpay checkout script.
+- [ ] Secure coin crediting and payment ownership, make processing and retries safe, and test the complete payment flow before enabling purchases.
+
+**Billing is not ready for purchases.** The session-authenticated `/api/auth/add-coins` endpoint accepts a client-supplied coin amount without checking a verified payment. The checkout handler calls it separately after verification; the billing verification endpoint itself does not credit coins or check order ownership.
 
 ---
 
@@ -128,7 +131,7 @@ React client :5173 → API Gateway :6000
                         └─ Billing Service :6005 → MongoDB, Razorpay (in progress)
 ```
 
-Roadmap results and saved history have frontend views. Billing controllers exist but are not yet exposed by service routes.
+Roadmap results and saved history have frontend views. Billing order and verification controllers are exposed through the gateway; the purchase UI and secure coin crediting remain incomplete.
 
 ### 🔍 Architecture Highlights
 
@@ -137,7 +140,7 @@ Roadmap results and saved history have frontend views. Billing controllers exist
 - **Resume Service:** Handles PDF extraction, AI-powered resume analysis, and result storage.
 - **Interview Service:** Generates interview questions, feedback, summaries, and dashboard analytics.
 - **Roadmap Service:** Generates and stores user-owned learning roadmaps and suggests resources through an agent workflow.
-- **Billing Service:** Early Razorpay order and payment-verification components; checkout and coin crediting remain unfinished.
+- **Billing Service:** Razorpay order and payment-verification routes; the purchase UI and secure coin crediting remain unfinished.
 - **MongoDB:** Persistent storage for user profiles, resume analyses, and interview records.
 - **Redis:** Session management and caching for resume analysis, interview analytics, and roadmaps.
 - **Groq + LangChain:** Powers LLM-based resume analysis and interview-related AI capabilities.
@@ -183,7 +186,8 @@ FresherAI/
 │       │
 │       ├── billing/             # Billing service foundation
 │       │   ├── config/          # MongoDB and Razorpay configuration
-│       │   ├── controllers/     # Order and verification scaffolding
+│       │   ├── controllers/     # Order and verification handlers
+│       │   ├── routes/          # Billing API routes
 │       │   └── modles/          # Billing schema (current directory name)
 │       │
 │       └── roadmap/             # AI roadmap service
@@ -295,7 +299,7 @@ RAZORPAY_KEY_ID=your_razorpay_key_id
 RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 ```
 
-Billing routes and checkout are not yet connected.
+The frontend checkout handler reads `VITE_RAZORPAY_KEY_ID` from `frontend/.env`. Its purchase cards are currently commented out, and the Razorpay checkout script is not loaded.
 
 **🔥 Firebase Admin Configuration**
 
@@ -389,7 +393,7 @@ npm install
 npm run dev
 ```
 
-The service currently exposes only its root response.
+The service exposes its root response and the order creation and verification routes.
 
 ---
 
@@ -427,6 +431,7 @@ The following endpoints are currently part of the implemented API.
 | `/api/resume/upload`     | `POST` | Authenticated PDF upload and AI resume analysis.                            |
 | `/api/resume/get-resume` | `GET`  | Retrieves resume analysis, preferring Redis cache before MongoDB.           |
 | `/api/auth/user-coins`   | `POST` | Deducts interview coins for actions such as resume downloads.               |
+| `/api/auth/add-coins`    | `POST` | Adds a client-supplied coin amount to the session user; not tied to payment verification. |
 | `/api/interview/start`   | `POST` | Generates questions and creates an authenticated interview session.         |
 | `/api/interview/answer`  | `POST` | Saves an answer, evaluates it, and advances the interview.                  |
 | `/api/interview/all`     | `GET`  | Returns the user’s interviews, aggregate statistics, and HR/technical performance data. |
@@ -434,6 +439,8 @@ The following endpoints are currently part of the implemented API.
 | `/api/roadmap/generate` | `POST` | Generates and saves a roadmap for the authenticated user.                    |
 | `/api/roadmap/all`      | `GET`  | Lists the authenticated user’s saved roadmaps.                              |
 | `/api/roadmap/:id`      | `GET`  | Retrieves one of the authenticated user’s roadmaps.                         |
+| `/api/billing/create`   | `POST` | Creates a Razorpay order for a configured plan.                             |
+| `/api/billing/verify`   | `POST` | Checks a payment signature and updates the billing record.                  |
 
 ### 📤 Authentication Flow
 
@@ -495,9 +502,15 @@ The service returns the next question until the final answer. The final response
 
 ### 🗺️ Roadmap Generation Flow
 
-The protected Roadmap Builder accepts a target role and package, with optional resume context. It requests a 10-coin deduction, then calls `POST /api/roadmap/generate`. The authenticated service validates the request, runs the roadmap and resource agents in sequence, saves the result to MongoDB, and returns it. Individual roadmaps and user lists are cached in Redis for one hour; creating a roadmap invalidates the list cache.
+The protected Roadmap Builder accepts a target role and package, with optional resume context. It requests a 20-coin deduction, then calls `POST /api/roadmap/generate`. The authenticated service validates the request, runs the roadmap and resource agents in sequence, saves the result to MongoDB, and returns it. Individual roadmaps and user lists are cached in Redis for one hour; creating a roadmap invalidates the list cache.
 
 The result view displays an overview and expandable modules; the history drawer can reload saved roadmaps and refreshes after generation. The coin deduction happens before generation, so a failed generation may still cost coins. The flow needs end-to-end testing.
+
+### 💳 Billing Flow (in progress)
+
+The protected `/billing` page has a handler that creates an order for the starter plan, opens Razorpay Checkout, verifies the payment, and separately requests a coin balance update. The pricing cards that would invoke the handler are commented out, and the checkout script is not loaded in the frontend. This flow has not been verified end to end.
+
+Coin crediting is not securely coupled to a verified payment: `/api/auth/add-coins` accepts a user-supplied amount, and the billing verification handler does not check that the order belongs to the requesting user. Move entitlement and crediting to a trusted, idempotent server-side payment flow before enabling purchases.
 
 ---
 
@@ -510,7 +523,8 @@ The following areas still need attention:
 - [ ] Add input validation, user-friendly authentication errors, and API tests.
 - [ ] Test roadmap generation, result rendering, resource links, history selection, and cache refresh end to end.
 - [ ] Move roadmap charging into a reliable server-side workflow and handle generation failures.
-- [ ] Connect billing routes and checkout; implement coin crediting, payment ownership checks, and safe repeat processing, then test payment failures and retries.
+- [ ] Secure `/api/auth/add-coins`: tie credits and amounts to verified, user-owned payments on the server and ensure safe repeat processing.
+- [ ] Complete billing purchase cards and checkout script integration, then test payment failures, retries, and coin updates end to end.
 - [ ] Validate generated roadmap content and verify AI-generated article and video links.
 - [ ] Test Resume Scorer with invalid PDFs, failed uploads, and replacement analyses.
 - [ ] Add formal schema validation and automated tests for malformed LLM responses.
@@ -599,7 +613,7 @@ FresherAI aims to become a complete AI-powered interview preparation ecosystem w
 
 **FresherAI is actively under development.**
 
-The authentication foundation, resume analysis, resume builder, interview workflow, dashboard analytics, and roadmap generation with result and history views are implemented. Billing has initial service and controller scaffolding, while checkout and coin crediting remain unfinished. End-to-end testing and production hardening are ongoing.
+The authentication foundation, resume analysis, resume builder, interview workflow, dashboard analytics, and roadmap generation with result and history views are implemented. Billing routes and a checkout handler are present, but the purchase UI and secure payment-linked coin crediting remain unfinished. End-to-end testing and production hardening are ongoing.
 
 <p align="center">
   <b>🚀 Building smarter interview preparation, one feature at a time!</b>
