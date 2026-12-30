@@ -1,5 +1,5 @@
 import express from "express";
-import { GoogleAuth, logout, useCoins } from "../controllers/auth.controller.js";
+import { addCoins, GoogleAuth, logout, useCoins } from "../controllers/auth.controller.js";
 
 const authRouter = express.Router();
 
@@ -8,6 +8,7 @@ authRouter.get("/logout", logout);
 
 
 authRouter.post("/user-coins",useCoins);
+authRouter.post("/add-coins",addCoins);
 
 
 export default authRouter;

@@ -1,5 +1,3 @@
-
-
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -108,7 +106,7 @@ const Roadmap = ({ setUser }) => {
 
       try {
         coinResponse = await deductCoins({
-          coins: 10,
+          coins: 20,
           action: "roadmap-builder",
         });
       } catch (err) {
@@ -313,7 +311,7 @@ const Roadmap = ({ setUser }) => {
               </div>
 
               <span className="w-fit rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
-                10 coins per roadmap
+                20 coins per roadmap
               </span>
             </div>
 

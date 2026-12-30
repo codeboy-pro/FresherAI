@@ -234,7 +234,7 @@ const Sidebar = ({
 
       <div className="mt-auto shrink-0 border-t border-slate-200/80 p-3">
         <motion.div
-          onClick={() => navigate("/pricing")}
+          onClick={() => navigate("/billing")}
           whileHover={{ y: -2 }}
           whileTap={{ scale: 0.98 }}
           title={
