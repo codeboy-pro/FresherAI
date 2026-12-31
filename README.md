@@ -51,7 +51,8 @@ The project foundation currently includes:
 - [x] Groq + LangChain-powered resume analysis agent.
 - [x] MongoDB storage and Redis caching for resume analysis.
 - [x] Protected Resume Scorer page at `/scorer`.
-- [x] PDF selection, file-size feedback, loading states, and authenticated uploads.
+- [x] PDF selection and drag-and-drop validation, file-size feedback, loading states, and authenticated uploads.
+- [x] Resume analysis requests a 10-coin deduction; re-upload can return to the previous report.
 - [x] Structured JSON-based AI resume analysis with safe parsing and field normalization.
 - [x] Nested education, project, and experience data storage.
 - [x] ATS analysis results dashboard.
@@ -111,7 +112,7 @@ Generated article links and video results need verification before they are pres
 - [x] Express service with MongoDB connection, billing model, Razorpay configuration, and an authenticated gateway proxy.
 - [x] Starter plan configuration (₹199 for 300 coins), order creation and payment-signature verification controllers, mounted behind billing routes.
 - [x] Protected `/billing` page, sidebar navigation, and checkout handler that attempts verification followed by coin crediting.
-- [ ] Complete the purchase UI and checkout integration: pricing cards are commented out, and the frontend does not load the Razorpay checkout script.
+- [x] Free and starter pricing cards, Razorpay checkout script, and payment loading, dismissal, and error states.
 - [ ] Secure coin crediting and payment ownership, make processing and retries safe, and test the complete payment flow before enabling purchases.
 
 **Billing is not ready for purchases.** The session-authenticated `/api/auth/add-coins` endpoint accepts a client-supplied coin amount without checking a verified payment. The checkout handler calls it separately after verification; the billing verification endpoint itself does not credit coins or check order ownership.
@@ -131,7 +132,7 @@ React client :5173 → API Gateway :6000
                         └─ Billing Service :6005 → MongoDB, Razorpay (in progress)
 ```
 
-Roadmap results and saved history have frontend views. Billing order and verification controllers are exposed through the gateway; the purchase UI and secure coin crediting remain incomplete.
+Roadmap results and saved history have frontend views. Billing order and verification controllers and a checkout UI are connected; secure coin crediting remains incomplete.
 
 ### 🔍 Architecture Highlights
 
@@ -140,7 +141,7 @@ Roadmap results and saved history have frontend views. Billing order and verific
 - **Resume Service:** Handles PDF extraction, AI-powered resume analysis, and result storage.
 - **Interview Service:** Generates interview questions, feedback, summaries, and dashboard analytics.
 - **Roadmap Service:** Generates and stores user-owned learning roadmaps and suggests resources through an agent workflow.
-- **Billing Service:** Razorpay order and payment-verification routes; the purchase UI and secure coin crediting remain unfinished.
+- **Billing Service:** Razorpay order and payment-verification routes; secure payment-linked coin crediting remains unfinished.
 - **MongoDB:** Persistent storage for user profiles, resume analyses, and interview records.
 - **Redis:** Session management and caching for resume analysis, interview analytics, and roadmaps.
 - **Groq + LangChain:** Powers LLM-based resume analysis and interview-related AI capabilities.
@@ -241,6 +242,7 @@ Create the following environment files.
 
 ```env
 PORT=6000
+FRONTEND_URL=http://localhost:5173
 
 AUTH_SERVICE_URL=http://localhost:6001
 RESUME_SERVICE_URL=http://localhost:8003
@@ -275,6 +277,7 @@ GROQ_API_KEY=your_groq_api_key
 PORT=6003
 
 MONGODB_URI=your_mongodb_connection_string
+REDIS_URL=redis://localhost:6379
 GROQ_API_KEY=your_groq_api_key
 ```
 
@@ -299,7 +302,15 @@ RAZORPAY_KEY_ID=your_razorpay_key_id
 RAZORPAY_KEY_SECRET=your_razorpay_key_secret
 ```
 
-The frontend checkout handler reads `VITE_RAZORPAY_KEY_ID` from `frontend/.env`. Its purchase cards are currently commented out, and the Razorpay checkout script is not loaded.
+**📂 `frontend/.env`**
+
+```env
+VITE_BACKEND_URL=http://localhost:6000
+VITE_FIREBASE_APIKEY=your_firebase_api_key
+VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
+```
+
+Set `VITE_BACKEND_URL` to the gateway's actual address and `FRONTEND_URL` to the frontend origin allowed by CORS. The purchase UI and checkout script are present, but billing must be secured and tested before accepting payments.
 
 **🔥 Firebase Admin Configuration**
 
@@ -394,6 +405,16 @@ npm run dev
 ```
 
 The service exposes its root response and the order creation and verification routes.
+
+### Backend Dockerfiles
+
+The gateway and all five services include Node.js 22 Dockerfiles. Build each image with `backend/` as the build context; for example:
+
+```bash
+docker build -f backend/gateway/Dockerfile -t fresherai-gateway backend
+```
+
+The Dockerfiles set ports `8000`–`8005` for the gateway, auth, resume, interview, roadmap, and billing services respectively. These differ from the local Node defaults in the table below; set service URLs and port mappings accordingly. The Compose file currently starts Redis only. The Dockerfiles exclude `.env` files and Firebase service-account JSON, so supply configuration and mount the auth credential file at runtime. Container builds and the full deployment have not been verified here.
 
 ---
 
@@ -508,7 +529,7 @@ The result view displays an overview and expandable modules; the history drawer 
 
 ### 💳 Billing Flow (in progress)
 
-The protected `/billing` page has a handler that creates an order for the starter plan, opens Razorpay Checkout, verifies the payment, and separately requests a coin balance update. The pricing cards that would invoke the handler are commented out, and the checkout script is not loaded in the frontend. This flow has not been verified end to end.
+The protected `/billing` page has a handler that creates an order for the starter plan, opens Razorpay Checkout, verifies the payment, and separately requests a coin balance update. The pricing cards invoke this handler and the frontend loads the Razorpay checkout script. The page handles loading, dismissal, and payment errors. This flow has not been verified end to end.
 
 Coin crediting is not securely coupled to a verified payment: `/api/auth/add-coins` accepts a user-supplied amount, and the billing verification handler does not check that the order belongs to the requesting user. Move entitlement and crediting to a trusted, idempotent server-side payment flow before enabling purchases.
 
@@ -518,13 +539,13 @@ Coin crediting is not securely coupled to a verified payment: `/api/auth/add-coi
 
 The following areas still need attention:
 
-- [ ] Correct cookie options to `httpOnly` and `sameSite`; enable secure cookies in production.
-- [ ] Align the frontend Axios base URL (`http://localhost:8000`) with the API Gateway port (`6000`).
+- [ ] Correct cookie option names to `httpOnly` and `sameSite` and configure `secure`/`sameSite` appropriately for local and deployed environments. The current code sets `secure: true` and uses lowercase option names.
+- [ ] Set `VITE_BACKEND_URL` and `FRONTEND_URL` for each environment and test authentication and CORS.
 - [ ] Add input validation, user-friendly authentication errors, and API tests.
 - [ ] Test roadmap generation, result rendering, resource links, history selection, and cache refresh end to end.
-- [ ] Move roadmap charging into a reliable server-side workflow and handle generation failures.
+- [ ] Move roadmap and resume-analysis charging into a reliable server-side workflow and handle failed requests; both currently deduct coins before the operation.
 - [ ] Secure `/api/auth/add-coins`: tie credits and amounts to verified, user-owned payments on the server and ensure safe repeat processing.
-- [ ] Complete billing purchase cards and checkout script integration, then test payment failures, retries, and coin updates end to end.
+- [ ] Test billing checkout, payment failures, retries, and coin updates end to end after securing coin crediting.
 - [ ] Validate generated roadmap content and verify AI-generated article and video links.
 - [ ] Test Resume Scorer with invalid PDFs, failed uploads, and replacement analyses.
 - [ ] Add formal schema validation and automated tests for malformed LLM responses.
@@ -613,7 +634,7 @@ FresherAI aims to become a complete AI-powered interview preparation ecosystem w
 
 **FresherAI is actively under development.**
 
-The authentication foundation, resume analysis, resume builder, interview workflow, dashboard analytics, and roadmap generation with result and history views are implemented. Billing routes and a checkout handler are present, but the purchase UI and secure payment-linked coin crediting remain unfinished. End-to-end testing and production hardening are ongoing.
+The authentication foundation, resume analysis, resume builder, interview workflow, dashboard analytics, and roadmap generation with result and history views are implemented. Billing routes and purchase controls are present, but secure payment-linked coin crediting remains unfinished. End-to-end testing and production hardening are ongoing.
 
 <p align="center">
   <b>🚀 Building smarter interview preparation, one feature at a time!</b>
