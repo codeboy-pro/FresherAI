@@ -32,8 +32,8 @@ export const GoogleAuth = async (req, res) => {
 
     res.cookie("session", sessionId, {
       httponly: true,
-      secure: false,
-      samesite: "strict",
+      secure: true,
+      samesite: "none",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
     return res.status(200).json({ success: true, user });
@@ -51,8 +51,8 @@ export const logout = async (req, res) => {
     }
     res.clearCookie("session", {
       httponly: true,
-      secure: false,
-      samesite: "strict",
+      secure: true,
+      samesite: "none",
     });
     return res
       .status(200)
@@ -84,13 +84,11 @@ export const useCoins = async (req, res) => {
         .json({ success: false, message: "User not found" });
     }
     if (user.interviewCoin < coins) {
-      return res
-        .status(403)
-        .json({
-          success: false,
-          message: "Not enough coins",
-          interviewCoin: user.interviewCoin,
-        });
+      return res.status(403).json({
+        success: false,
+        message: "Not enough coins",
+        interviewCoin: user.interviewCoin,
+      });
     }
 
     user.interviewCoin -= coins;
@@ -106,22 +104,18 @@ export const useCoins = async (req, res) => {
       "EX",
       7 * 24 * 60 * 60,
     );
-    return res
-      .status(200)
-      .json({
-        success: true,
-        message: "Coins used successfully",
-        action,
-        interviewCoin: user.interviewCoin,
-      });
+    return res.status(200).json({
+      success: true,
+      message: "Coins used successfully",
+      action,
+      interviewCoin: user.interviewCoin,
+    });
   } catch (error) {
-    return res
-      .status(500)
-      .json({
-        success: false,
-        message: "Internal server error",
-        error: error.message,
-      });
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+      error: error.message,
+    });
   }
 };
 
@@ -181,7 +175,7 @@ export const addCoins = async (req, res) => {
       interviewCoin: user.interviewCoin,
     });
   } catch (error) {
-    console.log(error);
+    console.error("Failed to add coins:", error);
 
     return res.status(500).json({
       success: false,

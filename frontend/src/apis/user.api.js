@@ -3,7 +3,7 @@ import api from "../utils/axios";
 export const getCurrentUser = async () => {
   try {
     const response = await api.get("/api/me");
-   
+
     return response.data;
   } catch (error) {
     if (error.response?.status !== 401) {
@@ -13,16 +13,13 @@ export const getCurrentUser = async () => {
   }
 };
 
-
-export const useCoins=async (data)=>{
-   try{
-    const  response=await api.post("/api/auth/user-coins",data);
-    console.log(response.data);
-    
+export const useCoins = async (data) => {
+  try {
+    const response = await api.post("/api/auth/user-coins", data);
     return response.data;
-   } catch(error){
-    console.log(error);
+  } catch (error) {
+    console.error("Unable to update user coins:", error);
 
-   throw error;
-   }
-}
+    throw error;
+  }
+};

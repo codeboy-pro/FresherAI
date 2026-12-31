@@ -184,7 +184,6 @@ export const getAllInterviews = async (req, res) => {
     const cache = await redis.get(`interviews:${userId}`);
 
     if (cache) {
-      console.log("Data served from Redis");
       return res.status(200).json(JSON.parse(cache));
     }
 

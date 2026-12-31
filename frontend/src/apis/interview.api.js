@@ -5,7 +5,7 @@ export const startInterview = async (data) => {
     const response = await api.post("/api/interview/start", data);
     return response?.data;
   } catch (error) {
-    console.log("error", error);
+    console.error("Failed to start interview:", error);
     return null;
   }
 };
@@ -13,11 +13,9 @@ export const startInterview = async (data) => {
 export const getInterview = async (id) => {
   try {
     const response = await api.get(`/api/interview/${id}`);
-    console.log("response", response.data);
-
     return response?.data;
   } catch (error) {
-    console.log("error", error);
+    console.error("Failed to fetch interview:", error);
 
     return null;
   }
@@ -40,11 +38,9 @@ export const submitAnswer = async (data) => {
 export const getAllInterviews = async () => {
   try {
     const response = await api.get(`/api/interview/all`);
-    console.log("response", response.data);
-
     return response?.data;
   } catch (error) {
-    console.error("Answer submission failed:", error.response?.data || error);
+    console.error("Failed to fetch interviews:", error.response?.data || error);
 
     return {
       success: false,

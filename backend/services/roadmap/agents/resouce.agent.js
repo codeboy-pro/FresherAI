@@ -60,9 +60,7 @@ Return format:
 
         try {
           video = await searchVideo(module.title);
-        } catch (err) {
-          console.log(err.message);
-        }
+        } catch {}
 
         return {
           ...module,
@@ -76,7 +74,7 @@ Return format:
       roadmap,
     };
   } catch (error) {
-    console.log(error);
+    console.error("Resource agent error:", error);
 
     return state;
   }

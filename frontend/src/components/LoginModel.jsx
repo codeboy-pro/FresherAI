@@ -15,7 +15,7 @@ const LoginModel = ({ onClose, setUser }) => {
       setUser(response?.data?.user);
       onClose();
     } catch (err) {
-      console.log(err);
+      console.error("Google sign-in failed:", err);
     }
   };
   return (

@@ -1,34 +1,32 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { useDispatch, useSelector } from "react-redux";
-import { useState } from "react";
 import {
-  FiUploadCloud,
-  FiFileText,
-  FiShield,
-  FiCheckCircle,
+  FiAlertCircle,
   FiArrowLeft,
   FiArrowRight,
-  FiLock,
-  FiX,
-  FiUser,
-  FiAlertCircle,
-  FiZap,
-  FiTrendingUp,
-  FiRefreshCw,
-  FiTarget,
   FiAward,
+  FiCheckCircle,
+  FiFileText,
+  FiLock,
+  FiRefreshCw,
+  FiShield,
+  FiTarget,
+  FiTrendingUp,
+  FiUploadCloud,
+  FiX,
+  FiZap,
 } from "react-icons/fi";
 import { GiArtificialHive } from "react-icons/gi";
+import { PolarAngleAxis, RadialBar, RadialBarChart } from "recharts";
+
 import api from "../utils/axios";
 import { setResume } from "../redux/resumeSlice";
-import { PolarAngleAxis, RadialBar, RadialBarChart } from "recharts";
-import { useCoins } from "../apis/user.api.js";
-
-/* ================= ANIMATION VARIANTS ================= */
+import { useCoins as deductCoins } from "../apis/user.api.js";
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 25 },
+  hidden: { opacity: 0, y: 20 },
   visible: { opacity: 1, y: 0 },
 };
 
@@ -36,209 +34,41 @@ const staggerContainer = {
   hidden: {},
   visible: {
     transition: {
-      staggerChildren: 0.12,
+      staggerChildren: 0.08,
     },
   },
 };
 
-/* ================= SCORE RING ================= */
-
-const ScoreRing = ({ score }) => {
-  const scoreValue = Math.min(100, Math.max(0, Number(score) || 0));
-
-  const scoreColor =
-    scoreValue >= 75 ? "#34d399" : scoreValue >= 50 ? "#fbbf24" : "#fb7185";
-
-  return (
-    <div className="relative flex h-[210px] w-[210px] items-center justify-center">
-      <div className="absolute inset-2 rounded-full bg-white/5 blur-xl" />
-
-      <RadialBarChart
-        width={210}
-        height={210}
-        cx="50%"
-        cy="50%"
-        innerRadius={82}
-        outerRadius={96}
-        barSize={13}
-        data={[{ value: scoreValue }]}
-        startAngle={90}
-        endAngle={-270}
-      >
-        <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-
-        <RadialBar
-          dataKey="value"
-          cornerRadius={20}
-          background={{ fill: "rgba(255,255,255,0.13)" }}
-          fill={scoreColor}
-          isAnimationActive
-          animationDuration={1400}
-        />
-      </RadialBarChart>
-
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <motion.span
-          initial={{ opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.3, duration: 0.5 }}
-          className="text-6xl font-extrabold tracking-tighter text-white"
-        >
-          {scoreValue}
-        </motion.span>
-
-        <span className="mt-1 text-xs font-bold tracking-[0.2em] text-indigo-200">
-          OUT OF 100
-        </span>
-      </div>
-    </div>
-  );
+const themes = {
+  green: {
+    icon: "bg-emerald-100 text-emerald-700",
+    accent: "from-emerald-400 to-teal-500",
+    glow: "bg-emerald-100/70",
+    tag: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    background: "from-emerald-50/80 via-white to-teal-50/60",
+  },
+  yellow: {
+    icon: "bg-amber-100 text-amber-700",
+    accent: "from-amber-400 to-orange-500",
+    glow: "bg-amber-100/70",
+    tag: "border-amber-200 bg-amber-50 text-amber-700",
+    background: "from-amber-50/80 via-white to-orange-50/60",
+  },
+  red: {
+    icon: "bg-rose-100 text-rose-700",
+    accent: "from-rose-400 to-pink-500",
+    glow: "bg-rose-100/70",
+    tag: "border-rose-200 bg-rose-50 text-rose-700",
+    background: "from-rose-50/80 via-white to-pink-50/60",
+  },
+  blue: {
+    icon: "bg-indigo-100 text-indigo-700",
+    accent: "from-indigo-400 to-violet-500",
+    glow: "bg-indigo-100/70",
+    tag: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    background: "from-indigo-50/80 via-white to-violet-50/60",
+  },
 };
-
-/* ================= TAG ================= */
-
-const Tag = ({ text, color }) => {
-  const styles = {
-    green: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    yellow: "border-amber-200 bg-amber-50 text-amber-700",
-    red: "border-rose-200 bg-rose-50 text-rose-700",
-    blue: "border-indigo-200 bg-indigo-50 text-indigo-700",
-  };
-
-  return (
-    <motion.span
-      variants={fadeUp}
-      className={`inline-flex max-w-full items-center rounded-xl border px-3.5 py-2.5 text-xs font-semibold leading-relaxed sm:text-sm ${
-        styles[color] || styles.blue
-      }`}
-    >
-      {text}
-    </motion.span>
-  );
-};
-
-/* ================= INSIGHT CARD ================= */
-
-const InsightCard = ({
-  title,
-  description,
-  icon: Icon,
-  items,
-  color,
-  tagColor,
-  index = 0,
-  fullWidth = false,
-}) => {
-  const styles = {
-    green: {
-      icon: "bg-emerald-100 text-emerald-700",
-      accent: "from-emerald-400 to-teal-500",
-      glow: "bg-emerald-100/70",
-      label: "text-emerald-700",
-      background:
-        "bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/60",
-    },
-    yellow: {
-      icon: "bg-amber-100 text-amber-700",
-      accent: "from-amber-400 to-orange-500",
-      glow: "bg-amber-100/70",
-      label: "text-amber-700",
-      background:
-        "bg-gradient-to-br from-amber-50/80 via-white to-orange-50/60",
-    },
-    red: {
-      icon: "bg-rose-100 text-rose-700",
-      accent: "from-rose-400 to-pink-500",
-      glow: "bg-rose-100/70",
-      label: "text-rose-700",
-      background: "bg-gradient-to-br from-rose-50/80 via-white to-pink-50/60",
-    },
-    blue: {
-      icon: "bg-indigo-100 text-indigo-700",
-      accent: "from-indigo-400 to-violet-500",
-      glow: "bg-indigo-100/70",
-      label: "text-indigo-700",
-      background:
-        "bg-gradient-to-br from-indigo-50/80 via-white to-violet-50/60",
-    },
-  };
-
-  const theme = styles[color] || styles.blue;
-  const values = Array.isArray(items) ? items : [];
-
-  return (
-    <motion.div
-      variants={fadeUp}
-      transition={{ duration: 0.5 }}
-      whileHover={{ y: -4 }}
-      className={`group relative overflow-hidden rounded-3xl border border-slate-200/80 ${theme.background} p-5 shadow-sm transition-shadow duration-300 hover:shadow-xl hover:shadow-slate-200/60 sm:p-7 ${
-        fullWidth ? "w-full" : ""
-      }`}
-    >
-      {/* Top accent */}
-      <div
-        className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${theme.accent}`}
-      />
-
-      {/* Decorative glow */}
-      <div
-        className={`pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full ${theme.glow} opacity-50 blur-3xl transition-opacity duration-500 group-hover:opacity-90`}
-      />
-
-      <div className="relative">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <div
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${theme.icon} shadow-sm`}
-            >
-              <Icon className="text-2xl" />
-            </div>
-
-            <div>
-              <h3 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-                {title}
-              </h3>
-
-              <p className="mt-1 text-xs leading-5 text-slate-500 sm:text-sm">
-                {description}
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`w-fit rounded-full border border-white/80 bg-white/80 px-3 py-1.5 text-xs font-bold ${theme.label} shadow-sm`}
-          >
-            {values.length} {values.length === 1 ? "item" : "items"}
-          </span>
-        </div>
-
-        <div className="my-6 h-px bg-slate-200/70" />
-
-        <motion.div
-          variants={staggerContainer}
-          initial="hidden"
-          animate="visible"
-          className="flex flex-wrap gap-2.5"
-        >
-          {values.length > 0 ? (
-            values.map((item, i) => (
-              <Tag key={`${item}-${i}`} text={item} color={tagColor} />
-            ))
-          ) : (
-            <div className="flex w-full items-center gap-3 rounded-xl border border-slate-200/70 bg-white/70 p-4">
-              <FiCheckCircle className="shrink-0 text-emerald-500" />
-              <p className="text-sm font-medium text-slate-500">
-                No information available.
-              </p>
-            </div>
-          )}
-        </motion.div>
-      </div>
-    </motion.div>
-  );
-};
-
-/* ================= NAVBAR ================= */
 
 const Navbar = ({ label }) => {
   const navigate = useNavigate();
@@ -248,47 +78,190 @@ const Navbar = ({ label }) => {
       id="navi"
       initial={{ opacity: 0, y: -20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, ease: "easeOut" }}
-      className="sticky top-0 z-40 flex w-full items-center justify-between border-b border-slate-200/70 bg-white/80 px-5 py-4 backdrop-blur-xl sm:px-8 lg:px-16"
+      transition={{ duration: 0.5, ease: "easeOut" }}
+      className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 px-3 py-3 backdrop-blur-xl sm:px-8 sm:py-4 lg:px-16"
     >
-      <motion.div
-        whileHover={{ scale: 1.03 }}
-        onClick={() => navigate("/dashboard")}
-        className="flex cursor-pointer items-center gap-3"
-      >
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-200/70">
-          <GiArtificialHive className="text-2xl" />
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4">
+        <motion.button
+          type="button"
+          onClick={() => navigate("/dashboard")}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          aria-label="Go to dashboard"
+          className="flex min-w-0 items-center gap-2 text-left sm:gap-3"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-200/70 sm:h-11 sm:w-11 sm:rounded-2xl">
+            <GiArtificialHive className="text-xl sm:text-2xl" />
+          </span>
+
+          <span className="truncate text-lg font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            Fresher<span className="text-indigo-600">AI</span>
+          </span>
+        </motion.button>
+
+        <div className="hidden items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50/70 px-4 py-2 sm:flex">
+          <FiFileText className="text-indigo-600" />
+          <span className="text-sm font-semibold text-indigo-700">{label}</span>
         </div>
 
-        <span className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-          Fresher<span className="text-indigo-600">AI</span>
-        </span>
-      </motion.div>
-
-      <div className="hidden items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50/70 px-3 py-2 sm:flex sm:px-4">
-        <FiFileText className="text-indigo-600" />
-        <span className="text-xs font-semibold text-indigo-700 sm:text-sm">
-          {label}
-        </span>
+        <motion.button
+          type="button"
+          onClick={() => navigate("/dashboard")}
+          whileHover={{ x: -2 }}
+          whileTap={{ scale: 0.96 }}
+          aria-label="Back to dashboard"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 sm:px-4 sm:text-sm"
+        >
+          <FiArrowLeft />
+          <span className="hidden sm:inline">Dashboard</span>
+        </motion.button>
       </div>
-
-      <motion.button
-        type="button"
-        onClick={() => navigate("/dashboard")}
-        whileHover={{ x: -3 }}
-        whileTap={{ scale: 0.96 }}
-        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 sm:px-4 sm:text-sm"
-      >
-        <FiArrowLeft />
-        <span className="hidden sm:inline">Dashboard</span>
-      </motion.button>
     </motion.nav>
   );
 };
 
-/* ================= MAIN SCORER ================= */
+const BackgroundDecoration = () => (
+  <>
+    <div className="pointer-events-none absolute -left-40 top-10 h-72 w-72 rounded-full bg-indigo-200/40 blur-3xl sm:h-96 sm:w-96" />
+    <div className="pointer-events-none absolute -right-40 top-80 h-72 w-72 rounded-full bg-violet-200/40 blur-3xl sm:h-96 sm:w-96" />
+    <div className="pointer-events-none absolute bottom-0 left-1/3 h-56 w-56 rounded-full bg-sky-100/50 blur-3xl sm:h-72 sm:w-72" />
+  </>
+);
 
-const Scorer = ({ user, setUser }) => {
+const ScoreRing = ({ score }) => {
+  const scoreValue = Math.min(100, Math.max(0, Number(score) || 0));
+
+  const scoreColor =
+    scoreValue >= 75 ? "#34d399" : scoreValue >= 50 ? "#fbbf24" : "#fb7185";
+
+  return (
+    <div
+      role="img"
+      aria-label={`Resume score: ${scoreValue} out of 100`}
+      className="relative flex h-[180px] w-[180px] max-w-full items-center justify-center sm:h-[210px] sm:w-[210px]"
+    >
+      <div className="absolute inset-2 rounded-full bg-white/5 blur-xl" />
+
+      <div className="absolute inset-0 flex items-center justify-center">
+        <RadialBarChart
+          width={180}
+          height={180}
+          cx="50%"
+          cy="50%"
+          innerRadius={69}
+          outerRadius={82}
+          barSize={12}
+          data={[{ value: scoreValue }]}
+          startAngle={90}
+          endAngle={-270}
+        >
+          <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
+          <RadialBar
+            dataKey="value"
+            cornerRadius={20}
+            background={{ fill: "rgba(255,255,255,0.13)" }}
+            fill={scoreColor}
+            isAnimationActive
+            animationDuration={1400}
+          />
+        </RadialBarChart>
+      </div>
+
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <motion.span
+          initial={{ opacity: 0, scale: 0.75 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.25, duration: 0.4 }}
+          className="text-5xl font-extrabold tracking-tighter text-white sm:text-6xl"
+        >
+          {scoreValue}
+        </motion.span>
+
+        <span className="mt-1 text-[10px] font-bold tracking-[0.18em] text-indigo-200 sm:text-xs">
+          OUT OF 100
+        </span>
+      </div>
+    </div>
+  );
+};
+
+const InsightCard = ({ title, description, icon: Icon, items, color }) => {
+  const theme = themes[color] || themes.blue;
+  const values = Array.isArray(items) ? items : [];
+
+  return (
+    <motion.article
+      variants={fadeUp}
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{ duration: 0.45 }}
+      className={`group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br ${theme.background} p-4 shadow-sm transition-shadow hover:shadow-lg sm:rounded-3xl sm:p-7`}
+    >
+      <div
+        className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${theme.accent}`}
+      />
+
+      <div
+        className={`pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full ${theme.glow} blur-3xl`}
+      />
+
+      <div className="relative">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
+            <div
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${theme.icon} sm:h-12 sm:w-12 sm:rounded-2xl`}
+            >
+              <Icon className="text-xl sm:text-2xl" />
+            </div>
+
+            <div className="min-w-0">
+              <h3 className="break-words text-base font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                {title}
+              </h3>
+              <p className="mt-1 break-words text-xs leading-5 text-slate-500 sm:text-sm">
+                {description}
+              </p>
+            </div>
+          </div>
+
+          <span className="shrink-0 rounded-full border border-white/80 bg-white/80 px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm">
+            {values.length} {values.length === 1 ? "item" : "items"}
+          </span>
+        </div>
+
+        <div className="my-5 h-px bg-slate-200/70" />
+
+        {values.length ? (
+          <motion.div
+            variants={staggerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            className="flex min-w-0 flex-wrap gap-2"
+          >
+            {values.map((item, index) => (
+              <motion.span
+                key={`${item}-${index}`}
+                variants={fadeUp}
+                className={`inline-block max-w-full break-words rounded-xl border px-3 py-2 text-xs font-semibold leading-5 [overflow-wrap:anywhere] sm:text-sm ${theme.tag}`}
+              >
+                {item}
+              </motion.span>
+            ))}
+          </motion.div>
+        ) : (
+          <div className="flex items-center gap-3 rounded-xl border border-slate-200/70 bg-white/70 p-4">
+            <FiCheckCircle className="shrink-0 text-emerald-500" />
+            <p className="text-sm text-slate-500">No information available.</p>
+          </div>
+        )}
+      </div>
+    </motion.article>
+  );
+};
+
+const Scorer = ({ setUser }) => {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -299,10 +272,8 @@ const Scorer = ({ user, setUser }) => {
   const dispatch = useDispatch();
   const { resume } = useSelector((state) => state.resume);
 
-  /* ================= FILE VALIDATION ================= */
-
   const handleFileSelection = (selectedFile) => {
-    if (!selectedFile) return;
+    if (!selectedFile || loading) return;
 
     setUploadError("");
     setUploadSuccess(false);
@@ -326,79 +297,92 @@ const Scorer = ({ user, setUser }) => {
     setFile(selectedFile);
   };
 
-  /* ================= DRAG AND DROP ================= */
+  const handleDragOver = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
 
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
+    if (!loading) {
+      setIsDragging(true);
+    }
   };
 
-  const handleDragLeave = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleDragLeave = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
 
-    if (!e.currentTarget.contains(e.relatedTarget)) {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
       setIsDragging(false);
     }
   };
 
-  const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleDrop = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     setIsDragging(false);
 
-    const droppedFile = e.dataTransfer.files?.[0];
+    const droppedFile = event.dataTransfer.files?.[0];
 
     if (droppedFile) {
       handleFileSelection(droppedFile);
     }
   };
 
-  /* ================= UPLOAD RESUME ================= */
-
   const uploadResume = async () => {
-    if (!file) {
-      setUploadError("Please select a PDF first.");
-      return;
-    }
+    if (!file || loading) return;
+
+    setLoading(true);
+    setUploadError("");
+    setUploadSuccess(false);
 
     try {
-      setLoading(true);
-      setUploadError("");
-      setUploadSuccess(false);
+      let coinResponse;
+
       try {
-        const coinResponse = await useCoins({
+        coinResponse = await deductCoins({
           coins: 10,
           action: "resume-scorer",
         });
-
-        
-          setUser((prev) => ({
-            ...prev,
-            interviewCoin: coinResponse?.interviewCoin,
-          }));
-        
       } catch (error) {
-        setLoading(false);
-        alert("Failed to use coins. ");
+        setUploadError(
+          error?.response?.data?.message ||
+            "Unable to use coins. Please check your balance and try again.",
+        );
         return;
       }
+
+      if (typeof coinResponse?.interviewCoin === "number") {
+        setUser((previous) =>
+          previous
+            ? {
+                ...previous,
+                interviewCoin: coinResponse.interviewCoin,
+              }
+            : previous,
+        );
+      }
+
       const formData = new FormData();
       formData.append("resume", file);
 
       const response = await api.post("/api/resume/upload", formData);
+      const analyzedResume = response?.data?.data;
+
+      if (!analyzedResume) {
+        throw new Error("The server did not return resume analysis.");
+      }
 
       setUploadSuccess(true);
 
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
-      dispatch(setResume(response?.data?.data));
+      dispatch(setResume(analyzedResume));
       setIsReuploading(false);
     } catch (error) {
       console.error("Resume upload failed:", error);
+
       setUploadError(
         error?.response?.data?.message ||
+          error?.message ||
           "Unable to analyze your resume. Please try again.",
       );
     } finally {
@@ -406,10 +390,8 @@ const Scorer = ({ user, setUser }) => {
     }
   };
 
-  /* ================= ANALYSIS RESULT PAGE ================= */
-
   if (resume && !isReuploading) {
-    const score = Number(resume.score) || 0;
+    const score = Math.min(100, Math.max(0, Number(resume.score) || 0));
 
     const scoreLabel =
       score >= 75
@@ -429,27 +411,23 @@ const Scorer = ({ user, setUser }) => {
       <div className="min-h-screen overflow-x-hidden bg-[#f4f6ff] text-slate-900">
         <Navbar label="Resume Scorer" />
 
-        <main className="relative min-h-screen overflow-hidden px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
-          {/* Background decoration */}
-          <div className="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-indigo-200/40 blur-3xl" />
-          <div className="pointer-events-none absolute -right-40 top-[500px] h-96 w-96 rounded-full bg-violet-200/40 blur-3xl" />
-          <div className="pointer-events-none absolute left-1/3 top-[900px] h-72 w-72 rounded-full bg-sky-100/50 blur-3xl" />
+        <main className="relative min-h-screen overflow-hidden px-3 py-6 sm:px-6 sm:py-10 lg:px-10">
+          <BackgroundDecoration />
 
-          <div className="relative mx-auto max-w-6xl">
-            {/* HEADER */}
+          <div className="relative mx-auto w-full max-w-6xl">
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
-              className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center"
+              className="mb-6 flex min-w-0 flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div>
-                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white/80 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 shadow-sm">
-                  <FiCheckCircle />
+              <div className="min-w-0">
+                <div className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full border border-indigo-200 bg-white/80 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-600 shadow-sm sm:text-xs">
+                  <FiCheckCircle className="shrink-0" />
                   Analysis Completed
                 </div>
 
-                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl md:text-4xl">
+                <h1 className="break-words text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl md:text-4xl">
                   Your Resume Insights
                 </h1>
 
@@ -469,26 +447,25 @@ const Scorer = ({ user, setUser }) => {
                 }}
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.97 }}
-                className="inline-flex w-fit items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-3 text-sm font-semibold text-indigo-600 shadow-sm transition hover:bg-indigo-50 hover:shadow-md"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-3 text-sm font-semibold text-indigo-600 shadow-sm transition hover:bg-indigo-50 hover:shadow-md sm:w-auto sm:shrink-0"
               >
                 <FiRefreshCw />
                 Re-upload Resume
               </motion.button>
             </motion.div>
 
-            {/* RESUME FILE INFORMATION */}
             <motion.div
-              initial={{ opacity: 0, y: 15 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.1 }}
-              className="mb-7 flex items-center gap-3 rounded-2xl border border-indigo-100 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-5"
+              className="mb-6 flex min-w-0 items-center gap-3 rounded-2xl border border-indigo-100 bg-white/80 p-3 shadow-sm backdrop-blur sm:mb-7 sm:p-5"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 text-indigo-600">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 text-indigo-600 sm:h-12 sm:w-12">
                 <FiFileText className="text-xl" />
               </div>
 
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 sm:text-xs">
                   Analyzed Resume
                 </p>
                 <h2 className="mt-1 truncate text-sm font-bold text-slate-800 sm:text-base">
@@ -496,29 +473,24 @@ const Scorer = ({ user, setUser }) => {
                 </h2>
               </div>
 
-              <div className="ml-auto hidden shrink-0 items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 sm:flex">
+              <div className="hidden shrink-0 items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 sm:flex">
                 <FiCheckCircle />
                 Successfully analyzed
               </div>
             </motion.div>
 
-            {/* SCORE OVERVIEW */}
             <motion.section
-              initial={{ opacity: 0, y: 25 }}
+              initial={{ opacity: 0, y: 22 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.15 }}
-              className="relative mb-8 overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 p-6 shadow-2xl shadow-indigo-200/70 sm:p-9 lg:p-10"
+              transition={{ duration: 0.55, delay: 0.15 }}
+              className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 p-4 shadow-2xl shadow-indigo-200/70 sm:mb-8 sm:rounded-[2rem] sm:p-9 lg:p-10"
             >
-              {/* Decorative elements */}
-              <div className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full border border-white/10" />
-              <div className="pointer-events-none absolute -right-10 -top-16 h-60 w-60 rounded-full border border-white/10" />
+              <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full border border-white/10" />
               <div className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-violet-500/20 blur-3xl" />
-              <div className="pointer-events-none absolute -left-20 bottom-0 h-60 w-60 rounded-full bg-indigo-500/20 blur-3xl" />
 
-              <div className="relative grid items-center gap-8 md:grid-cols-[0.9fr_1.1fr] md:gap-12">
-                {/* SCORE */}
-                <div className="flex flex-col items-center justify-center border-b border-white/10 pb-7 md:border-b-0 md:border-r md:pb-0 md:pr-10">
-                  <div className="mb-2 flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-indigo-100">
+              <div className="relative grid min-w-0 items-center gap-7 md:grid-cols-[0.9fr_1.1fr] md:gap-12">
+                <div className="flex min-w-0 flex-col items-center justify-center border-b border-white/10 pb-6 md:border-b-0 md:border-r md:pb-0 md:pr-10">
+                  <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-[10px] font-bold uppercase tracking-wider text-indigo-100 sm:text-xs">
                     <FiAward className="text-amber-300" />
                     Overall Score
                   </div>
@@ -526,19 +498,18 @@ const Scorer = ({ user, setUser }) => {
                   <ScoreRing score={score} />
 
                   <span
-                    className={`mt-3 rounded-full border px-4 py-2 text-xs font-bold ${scoreBadge}`}
+                    className={`rounded-full border px-4 py-2 text-xs font-bold ${scoreBadge}`}
                   >
                     {scoreLabel}
                   </span>
                 </div>
 
-                {/* SCORE DETAILS */}
-                <div className="text-center md:text-left">
-                  <p className="text-sm font-bold uppercase tracking-[0.18em] text-indigo-300">
+                <div className="min-w-0 text-center md:text-left">
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-indigo-300 sm:text-sm">
                     Your Resume Performance
                   </p>
 
-                  <h2 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
+                  <h2 className="mt-3 break-words text-xl font-extrabold leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
                     {score >= 75
                       ? "You're making a strong impression!"
                       : score >= 50
@@ -547,13 +518,13 @@ const Scorer = ({ user, setUser }) => {
                   </h2>
 
                   <p className="mt-4 max-w-lg text-sm leading-7 text-indigo-100/75 sm:text-base">
-                    Your resume has been evaluated by AI. Explore the detailed
-                    feedback below to understand your strengths and discover
-                    opportunities to improve.
+                    Your resume has been evaluated by AI. Explore the feedback
+                    below to understand your strengths and opportunities to
+                    improve.
                   </p>
 
-                  <div className="mt-7 rounded-2xl border border-white/10 bg-white/10 p-4 text-left backdrop-blur-md sm:p-5">
-                    <div className="flex items-center gap-3">
+                  <div className="mt-6 rounded-2xl border border-white/10 bg-white/10 p-4 text-left backdrop-blur-md sm:p-5">
+                    <div className="flex min-w-0 items-start gap-3">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-indigo-200">
                         <FiTarget className="text-xl" />
                       </div>
@@ -562,8 +533,8 @@ const Scorer = ({ user, setUser }) => {
                         <p className="text-xs font-semibold text-indigo-200">
                           AI Suggested Role
                         </p>
-                        <p className="mt-1 truncate text-lg font-extrabold text-white">
-                          {resume?.suggestedRole || "Not specified"}
+                        <p className="mt-1 break-words text-base font-extrabold text-white [overflow-wrap:anywhere] sm:text-lg">
+                          {resume.suggestedRole || "Not specified"}
                         </p>
                       </div>
                     </div>
@@ -572,68 +543,49 @@ const Scorer = ({ user, setUser }) => {
               </div>
             </motion.section>
 
-            {/* STRENGTHS AND WEAKNESSES */}
-            <motion.section
-              variants={staggerContainer}
-              initial="hidden"
-              animate="visible"
-              className="mb-8 grid gap-5 md:grid-cols-2"
-            >
+            <div className="grid min-w-0 gap-4 sm:gap-5 md:grid-cols-2">
               <InsightCard
-                index={0}
                 title="Strengths"
                 description="What your resume is doing well"
                 icon={FiCheckCircle}
-                items={resume?.strengths}
+                items={resume.strengths}
                 color="green"
-                tagColor="green"
               />
 
               <InsightCard
-                index={1}
                 title="Weaknesses"
                 description="Areas that need your attention"
                 icon={FiAlertCircle}
-                items={resume?.weaknesses}
+                items={resume.weaknesses}
                 color="yellow"
-                tagColor="yellow"
               />
-            </motion.section>
 
-            {/* MISSING SKILLS - FULL WIDTH */}
-            <section className="mb-8">
-              <InsightCard
-                index={2}
-                title="Missing Skills"
-                description="Important skills you should consider learning to strengthen your professional profile"
-                icon={FiZap}
-                items={resume?.missingSkills}
-                color="red"
-                tagColor="red"
-                fullWidth
-              />
-            </section>
+              <div className="min-w-0 md:col-span-2">
+                <InsightCard
+                  title="Missing Skills"
+                  description="Skills to consider learning to strengthen your professional profile"
+                  icon={FiZap}
+                  items={resume.missingSkills}
+                  color="red"
+                />
+              </div>
 
-            {/* RECOMMENDATIONS - FULL WIDTH */}
-            <section className="mb-8">
-              <InsightCard
-                index={3}
-                title="Recommendations"
-                description="Actionable suggestions to improve your resume and make it more impactful"
-                icon={FiTrendingUp}
-                items={resume?.recommendations}
-                color="blue"
-                tagColor="blue"
-                fullWidth
-              />
-            </section>
+              <div className="min-w-0 md:col-span-2">
+                <InsightCard
+                  title="Recommendations"
+                  description="Suggestions to improve your resume and make it more impactful"
+                  icon={FiTrendingUp}
+                  items={resume.recommendations}
+                  color="blue"
+                />
+              </div>
+            </div>
 
-            {/* FOOTER */}
             <motion.div
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-              className="mt-10 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-violet-50 p-5 text-center sm:p-6"
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="mt-8 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-violet-50 p-5 text-center sm:mt-10 sm:p-6"
             >
               <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm">
                 <FiTrendingUp className="text-xl" />
@@ -648,12 +600,11 @@ const Scorer = ({ user, setUser }) => {
                 and move closer to your career goals.
               </p>
 
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-slate-500">
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-500">
                 <span className="flex items-center gap-2">
                   <FiShield className="text-emerald-500" />
                   AI-powered insights
                 </span>
-
                 <span className="flex items-center gap-2">
                   <FiCheckCircle className="text-indigo-500" />
                   Personalized feedback
@@ -666,66 +617,56 @@ const Scorer = ({ user, setUser }) => {
     );
   }
 
-  /* ================= UPLOAD PAGE ================= */
-
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#f4f6ff] text-slate-900">
       <Navbar label="Resume Scorer" />
 
-      <main className="relative min-h-[calc(100vh-76px)] overflow-hidden px-4 py-10 sm:px-6 sm:py-14 lg:px-10 lg:py-16">
-        {/* BACKGROUND DECORATIONS */}
-        <div className="pointer-events-none absolute -left-40 top-10 h-96 w-96 rounded-full bg-indigo-200/40 blur-3xl" />
-        <div className="pointer-events-none absolute -right-40 top-80 h-96 w-96 rounded-full bg-violet-200/40 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-sky-100/50 blur-3xl" />
+      <main className="relative min-h-[calc(100vh-64px)] overflow-hidden px-3 py-7 sm:px-6 sm:py-14 lg:px-10 lg:py-16">
+        <BackgroundDecoration />
 
-        <div className="relative mx-auto max-w-5xl">
-          {/* PAGE HEADING */}
+        <div className="relative mx-auto w-full max-w-5xl">
           <motion.div
-            initial={{ opacity: 0, y: 25 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="mb-10 text-center"
+            transition={{ duration: 0.55 }}
+            className="mb-7 text-center sm:mb-10"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
+              initial={{ opacity: 0, scale: 0.85 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.15, duration: 0.5 }}
-              className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white/80 px-4 py-2 text-xs font-bold uppercase tracking-wider text-indigo-700 shadow-sm sm:text-sm"
+              transition={{ delay: 0.1, duration: 0.4 }}
+              className="mb-4 inline-flex max-w-full items-center gap-2 rounded-full border border-indigo-200 bg-white/80 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-indigo-700 shadow-sm sm:px-4 sm:text-sm"
             >
-              <FiFileText className="text-base" />
+              <FiFileText className="shrink-0 text-base" />
               AI Powered Resume Scorer
             </motion.div>
 
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl md:text-5xl lg:text-[3.5rem]">
+            <h1 className="break-words text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl md:text-5xl lg:text-[3.5rem]">
               Your Next Opportunity
               <span className="mt-2 block bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-500 bg-clip-text text-transparent">
                 Starts With Your Resume.
               </span>
             </h1>
 
-            <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-slate-500 sm:text-base sm:leading-8">
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-6 text-slate-500 sm:mt-5 sm:text-base sm:leading-8">
               Get a deeper understanding of your resume with AI. Discover your
               strengths, identify skill gaps, and receive actionable
               recommendations to stand out.
             </p>
           </motion.div>
 
-          {/* MAIN UPLOAD LAYOUT */}
-          <div className="grid items-stretch gap-6 lg:grid-cols-[1fr_280px]">
-            {/* UPLOAD CARD */}
-            <motion.div
-              initial={{ opacity: 0, y: 30, scale: 0.98 }}
+          <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
+            <motion.section
+              initial={{ opacity: 0, y: 25, scale: 0.99 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.65, delay: 0.15 }}
-              className="relative overflow-hidden rounded-[2rem] border border-indigo-100 bg-white/90 p-5 shadow-xl shadow-indigo-100/60 backdrop-blur-xl sm:p-8 lg:p-9"
+              transition={{ duration: 0.55, delay: 0.1 }}
+              className="relative min-w-0 overflow-hidden rounded-3xl border border-indigo-100 bg-white/90 p-4 shadow-xl shadow-indigo-100/60 backdrop-blur-xl sm:rounded-[2rem] sm:p-8 lg:p-9"
             >
-              {/* TOP ACCENT */}
               <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500" />
 
-              {/* STEP INDICATOR */}
-              <div className="mb-9">
-                <div className="mb-4 flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
+              <div className="mb-7">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 sm:text-xs">
                     Your Progress
                   </span>
 
@@ -734,34 +675,29 @@ const Scorer = ({ user, setUser }) => {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  {/* STEP 1 */}
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div className="flex shrink-0 items-center gap-2">
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-200">
                       1
                     </div>
-
                     <span className="hidden text-sm font-bold text-indigo-700 sm:block">
                       Upload Resume
                     </span>
                   </div>
 
-                  {/* PROGRESS */}
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
                     <motion.div
                       initial={{ width: 0 }}
                       animate={{ width: "50%" }}
-                      transition={{ duration: 1, delay: 0.4 }}
+                      transition={{ duration: 0.8, delay: 0.25 }}
                       className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-violet-600"
                     />
                   </div>
 
-                  {/* STEP 2 */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-slate-200 bg-white text-sm font-bold text-slate-400">
                       2
                     </div>
-
                     <span className="hidden text-sm font-medium text-slate-400 sm:block">
                       Analysis
                     </span>
@@ -769,18 +705,15 @@ const Scorer = ({ user, setUser }) => {
                 </div>
               </div>
 
-              {/* UPLOAD HEADING */}
-              <div className="mb-7">
+              <div className="mb-6">
                 <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                   Upload your resume
                 </h2>
-
                 <p className="mt-2 text-sm leading-6 text-slate-500">
                   Choose your resume and let our AI do the analysis.
                 </p>
               </div>
 
-              {/* DRAG AND DROP AREA */}
               <motion.label
                 htmlFor="resume-upload"
                 onDragOver={handleDragOver}
@@ -788,171 +721,113 @@ const Scorer = ({ user, setUser }) => {
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 animate={{
-                  scale: isDragging ? 1.015 : 1,
                   borderColor: isDragging
                     ? "#6366f1"
                     : file
                       ? "#818cf8"
                       : "#c7d2fe",
                 }}
-                transition={{ duration: 0.2 }}
-                className={`group relative flex min-h-[260px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-4 py-9 text-center transition-all duration-300 sm:min-h-[290px] ${
+                className={`relative flex min-h-[230px] min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed px-3 py-7 text-center transition-colors sm:min-h-[290px] sm:px-5 ${
+                  loading ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+                } ${
                   isDragging
-                    ? "bg-indigo-100/80 shadow-xl shadow-indigo-100"
+                    ? "bg-indigo-100/80"
                     : file
                       ? "bg-gradient-to-br from-indigo-50 to-violet-50"
                       : "bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/70 hover:bg-indigo-50"
                 }`}
               >
-                {/* DECORATIVE BACKGROUND */}
                 <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-indigo-200/40 blur-3xl" />
                 <div className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-violet-200/40 blur-3xl" />
 
-                {/* DRAG OVERLAY */}
                 <AnimatePresence>
                   {isDragging && (
                     <motion.div
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
-                      className="absolute inset-0 z-20 flex flex-col items-center justify-center rounded-2xl bg-indigo-600/10 backdrop-blur-sm"
+                      className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-indigo-600/10 px-4 backdrop-blur-sm"
                     >
-                      <motion.div
-                        initial={{ scale: 0.7, y: 15 }}
-                        animate={{ scale: 1, y: 0 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 250,
-                          damping: 16,
-                        }}
-                        className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xl shadow-indigo-300/60"
-                      >
-                        <FiUploadCloud className="text-4xl" />
-                      </motion.div>
-
-                      <p className="mt-5 text-xl font-extrabold text-indigo-700">
+                      <FiUploadCloud className="text-4xl text-indigo-600" />
+                      <p className="mt-4 text-lg font-extrabold text-indigo-700">
                         Drop your PDF here!
-                      </p>
-
-                      <p className="mt-2 text-sm font-medium text-indigo-500">
-                        Release to select your resume
                       </p>
                     </motion.div>
                   )}
                 </AnimatePresence>
 
-                {/* UPLOAD ICON */}
                 <motion.div
                   animate={
-                    isDragging
-                      ? { y: [0, -8, 0], scale: 1.1 }
-                      : { y: 0, scale: 1 }
+                    isDragging ? { y: -5, scale: 1.05 } : { y: 0, scale: 1 }
                   }
-                  transition={{
-                    duration: 0.8,
-                    repeat: isDragging ? Infinity : 0,
-                  }}
-                  className={`relative mb-5 flex h-[76px] w-[76px] items-center justify-center rounded-2xl shadow-lg transition-all duration-300 sm:h-[88px] sm:w-[88px] ${
+                  className={`relative mb-4 flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl shadow-lg sm:h-[88px] sm:w-[88px] ${
                     file
                       ? "bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-indigo-200"
-                      : "bg-white text-indigo-600 shadow-indigo-100 group-hover:-translate-y-1 group-hover:text-violet-600"
+                      : "bg-white text-indigo-600 shadow-indigo-100"
                   }`}
                 >
-                  <AnimatePresence mode="wait">
-                    {file ? (
-                      <motion.div
-                        key="file-icon"
-                        initial={{ opacity: 0, scale: 0.6 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.6 }}
-                      >
-                        <FiFileText className="text-4xl" />
-                      </motion.div>
-                    ) : (
-                      <motion.div
-                        key="upload-icon"
-                        initial={{ opacity: 0, scale: 0.6 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.6 }}
-                      >
-                        <FiUploadCloud className="text-4xl" />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  {file ? (
+                    <FiFileText className="text-3xl sm:text-4xl" />
+                  ) : (
+                    <FiUploadCloud className="text-3xl sm:text-4xl" />
+                  )}
                 </motion.div>
 
-                {/* UPLOAD TEXT */}
-                <div className="relative z-10 max-w-full px-2">
-                  <AnimatePresence mode="wait">
-                    {file ? (
-                      <motion.div
-                        key="selected"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        className="flex flex-col items-center"
-                      >
-                        <p className="max-w-full truncate text-base font-extrabold text-indigo-700 sm:text-lg">
-                          {file.name}
-                        </p>
+                <div className="relative z-10 w-full min-w-0">
+                  {file ? (
+                    <>
+                      <p className="break-words text-sm font-extrabold text-indigo-700 [overflow-wrap:anywhere] sm:text-lg">
+                        {file.name}
+                      </p>
+                      <div className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+                        <FiCheckCircle className="shrink-0" />
+                        PDF selected successfully
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-extrabold text-slate-800 sm:text-lg">
+                        Drag and drop your resume here
+                      </p>
+                      <p className="mt-2 text-sm text-slate-500">
+                        or{" "}
+                        <span className="font-bold text-indigo-600 underline underline-offset-4">
+                          browse files
+                        </span>{" "}
+                        from your device
+                      </p>
+                    </>
+                  )}
 
-                        <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
-                          <FiCheckCircle />
-                          PDF selected successfully
-                        </div>
-                      </motion.div>
-                    ) : (
-                      <motion.div
-                        key="empty"
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                      >
-                        <p className="text-base font-extrabold text-slate-800 sm:text-lg">
-                          Drag and drop your resume here
-                        </p>
-
-                        <p className="mt-2 text-sm text-slate-500">
-                          or{" "}
-                          <span className="font-bold text-indigo-600 underline underline-offset-4">
-                            browse files
-                          </span>{" "}
-                          from your device
-                        </p>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <p className="mt-5 text-xs font-medium text-slate-400">
+                  <p className="mt-4 text-xs font-medium leading-5 text-slate-400">
                     PDF format only · Maximum file size 20MB
                   </p>
                 </div>
 
-                {/* FILE INPUT */}
                 <input
                   id="resume-upload"
                   type="file"
                   accept=".pdf,application/pdf"
-                  onChange={(e) => {
-                    handleFileSelection(e.target.files?.[0]);
-                    e.target.value = "";
+                  disabled={loading}
+                  onChange={(event) => {
+                    handleFileSelection(event.target.files?.[0]);
+                    event.target.value = "";
                   }}
-                  className="hidden"
+                  className="sr-only"
                 />
               </motion.label>
 
-              {/* SELECTED FILE DETAILS */}
               <AnimatePresence>
                 {file && (
                   <motion.div
-                    initial={{ opacity: 0, height: 0, y: 12 }}
+                    initial={{ opacity: 0, height: 0, y: 10 }}
                     animate={{ opacity: 1, height: "auto", y: 0 }}
-                    exit={{ opacity: 0, height: 0, y: 12 }}
+                    exit={{ opacity: 0, height: 0, y: 10 }}
                     className="mt-4 overflow-hidden"
                   >
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 sm:p-4">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm">
+                    <div className="flex min-w-0 items-center justify-between gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3 sm:p-4">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm">
                           <FiFileText className="text-xl" />
                         </div>
 
@@ -960,145 +835,112 @@ const Scorer = ({ user, setUser }) => {
                           <p className="truncate text-sm font-bold text-slate-800">
                             {file.name}
                           </p>
-
-                          <p className="mt-1 text-xs font-medium text-slate-400">
+                          <p className="mt-1 text-xs text-slate-400">
                             {(file.size / (1024 * 1024)).toFixed(2)} MB
                           </p>
                         </div>
                       </div>
 
-                      <motion.button
+                      <button
                         type="button"
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
+                        onClick={() => {
                           setFile(null);
                           setUploadError("");
                           setUploadSuccess(false);
                         }}
                         disabled={loading}
                         aria-label="Remove selected file"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 disabled:opacity-50"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-100 hover:text-rose-600 disabled:opacity-50"
                       >
                         <FiX />
-                      </motion.button>
+                      </button>
                     </div>
                   </motion.div>
                 )}
               </AnimatePresence>
 
-              {/* ERROR MESSAGE */}
-              <AnimatePresence>
-                {uploadError && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -8, height: 0 }}
-                    animate={{ opacity: 1, y: 0, height: "auto" }}
-                    exit={{ opacity: 0, y: -8, height: 0 }}
-                    className="mt-4 overflow-hidden"
-                  >
-                    <div className="flex items-start gap-2 rounded-xl border border-rose-100 bg-rose-50 p-3.5 text-sm font-medium text-rose-600">
-                      <FiAlertCircle className="mt-0.5 shrink-0" />
-                      {uploadError}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {uploadError && (
+                <div
+                  role="alert"
+                  className="mt-4 flex min-w-0 items-start gap-2 rounded-xl border border-rose-100 bg-rose-50 p-3 text-sm font-medium text-rose-600"
+                >
+                  <FiAlertCircle className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 break-words">{uploadError}</span>
+                </div>
+              )}
 
-              {/* ANALYZE BUTTON */}
               <motion.button
                 type="button"
                 onClick={uploadResume}
                 disabled={!file || loading || uploadSuccess}
-                whileHover={file && !loading && !uploadSuccess ? { y: -3 } : {}}
+                whileHover={file && !loading && !uploadSuccess ? { y: -2 } : {}}
                 whileTap={file && !loading ? { scale: 0.98 } : {}}
-                animate={uploadSuccess ? { scale: [1, 1.02, 1] } : { scale: 1 }}
-                className={`mt-7 flex w-full items-center justify-center gap-3 rounded-xl px-6 py-4 text-sm font-bold transition-all duration-300 sm:py-[18px] sm:text-base ${
+                className={`mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition sm:py-4 sm:text-base ${
                   uploadSuccess
-                    ? "cursor-default bg-emerald-500 text-white shadow-lg shadow-emerald-200/70"
+                    ? "bg-emerald-500 text-white"
                     : !file || loading
                       ? "cursor-not-allowed bg-slate-100 text-slate-400"
-                      : "bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-200/70 hover:shadow-xl hover:shadow-indigo-300/70"
+                      : "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-200/70 hover:shadow-xl"
                 }`}
               >
-                <AnimatePresence mode="wait">
-                  {uploadSuccess ? (
-                    <motion.span
-                      key="success"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      className="flex items-center gap-2"
-                    >
-                      <FiCheckCircle className="text-lg" />
-                      Analysis Complete
-                    </motion.span>
-                  ) : loading ? (
-                    <motion.span
-                      key="loading"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="flex items-center gap-3"
-                    >
-                      <motion.div
-                        animate={{ rotate: 360 }}
-                        transition={{
-                          duration: 1,
-                          repeat: Infinity,
-                          ease: "linear",
-                        }}
-                        className="h-5 w-5 rounded-full border-2 border-current border-t-transparent"
-                      />
-                      Analyzing Resume...
-                    </motion.span>
-                  ) : (
-                    <motion.span
-                      key="default"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="flex items-center gap-3"
-                    >
-                      Analyze My Resume
-                      <FiArrowRight className="text-lg transition-transform group-hover:translate-x-1" />
-                    </motion.span>
-                  )}
-                </AnimatePresence>
+                {uploadSuccess ? (
+                  <>
+                    <FiCheckCircle />
+                    Analysis Complete
+                  </>
+                ) : loading ? (
+                  <>
+                    <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    Analyzing Resume...
+                  </>
+                ) : (
+                  <>
+                    Analyze My Resume
+                    <FiArrowRight />
+                  </>
+                )}
               </motion.button>
 
-              {/* SECURITY FOOTER */}
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 border-t border-slate-100 pt-5">
+              {isReuploading && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    setIsReuploading(false);
+                    setFile(null);
+                    setUploadError("");
+                  }}
+                  className="mt-3 w-full rounded-xl px-4 py-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-50"
+                >
+                  Back to previous analysis
+                </button>
+              )}
+
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 border-t border-slate-100 pt-5">
                 <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
                   <FiShield className="text-emerald-500" />
                   Secure Resume Upload
                 </div>
-
-                <div className="hidden h-4 w-px bg-slate-200 sm:block" />
 
                 <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
                   <FiLock className="text-indigo-500" />
                   Protected Processing
                 </div>
               </div>
-            </motion.div>
+            </motion.section>
 
-            {/* RIGHT SIDE INFORMATION PANEL */}
             <motion.aside
-              initial={{ opacity: 0, x: 25 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="flex flex-col gap-4"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+              className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1"
             >
-              {/* BENEFIT CARD */}
-              <div className="relative flex-1 overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 p-6 text-white shadow-xl shadow-indigo-200/60 sm:p-7">
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-900 p-5 text-white shadow-xl shadow-indigo-200/60 sm:p-7">
                 <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full border border-white/10" />
-                <div className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full border border-white/10" />
                 <div className="pointer-events-none absolute -bottom-20 -left-10 h-48 w-48 rounded-full bg-violet-500/20 blur-3xl" />
 
                 <div className="relative">
-                  <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-amber-300 ring-1 ring-white/15">
+                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-amber-300 ring-1 ring-white/15">
                     <FiZap className="text-2xl" />
                   </div>
 
@@ -1111,69 +953,61 @@ const Scorer = ({ user, setUser }) => {
                     experience before sending it to recruiters.
                   </p>
 
-                  <div className="my-7 h-px bg-white/15" />
+                  <div className="my-6 h-px bg-white/15" />
 
-                  <div className="space-y-5">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300">
-                        <FiCheckCircle />
-                      </div>
+                  <div className="space-y-4">
+                    {[
+                      {
+                        icon: FiCheckCircle,
+                        title: "Discover your strengths",
+                        description:
+                          "Identify what makes your profile stand out.",
+                        color: "bg-emerald-400/15 text-emerald-300",
+                      },
+                      {
+                        icon: FiTarget,
+                        title: "Find skill gaps",
+                        description: "Discover skills worth developing.",
+                        color: "bg-amber-400/15 text-amber-300",
+                      },
+                      {
+                        icon: FiTrendingUp,
+                        title: "Get actionable feedback",
+                        description: "Improve your resume with AI suggestions.",
+                        color: "bg-sky-400/15 text-sky-300",
+                      },
+                    ].map(({ icon: Icon, title, description, color }) => (
+                      <div key={title} className="flex items-start gap-3">
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${color}`}
+                        >
+                          <Icon />
+                        </div>
 
-                      <div>
-                        <p className="text-sm font-bold text-white">
-                          Discover your strengths
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-indigo-200/70">
-                          Identify what makes your profile stand out.
-                        </p>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-white">
+                            {title}
+                          </p>
+                          <p className="mt-1 text-xs leading-5 text-indigo-200/70">
+                            {description}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
-                        <FiTarget />
-                      </div>
-
-                      <div>
-                        <p className="text-sm font-bold text-white">
-                          Find skill gaps
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-indigo-200/70">
-                          Discover skills worth developing.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-400/15 text-sky-300">
-                        <FiTrendingUp />
-                      </div>
-
-                      <div>
-                        <p className="text-sm font-bold text-white">
-                          Get actionable feedback
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-indigo-200/70">
-                          Improve your resume with AI suggestions.
-                        </p>
-                      </div>
-                    </div>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              {/* PROCESS CARD */}
-              <div className="rounded-[2rem] border border-indigo-100 bg-white/80 p-6 shadow-sm backdrop-blur-xl sm:p-7">
+              <div className="rounded-3xl border border-indigo-100 bg-white/80 p-5 shadow-sm backdrop-blur-xl sm:p-7">
                 <h3 className="text-sm font-extrabold text-slate-800">
                   Simple 2-step process
                 </h3>
 
                 <div className="mt-5 space-y-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-extrabold text-indigo-700">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-extrabold text-indigo-700">
                       1
                     </div>
-
                     <div>
                       <p className="text-sm font-bold text-slate-700">
                         Upload your PDF
@@ -1187,10 +1021,9 @@ const Scorer = ({ user, setUser }) => {
                   <div className="ml-4 h-5 border-l-2 border-dashed border-indigo-200" />
 
                   <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-sm font-extrabold text-violet-700">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-violet-100 text-sm font-extrabold text-violet-700">
                       2
                     </div>
-
                     <div>
                       <p className="text-sm font-bold text-slate-700">
                         Get your analysis
@@ -1205,23 +1038,20 @@ const Scorer = ({ user, setUser }) => {
             </motion.aside>
           </div>
 
-          {/* BOTTOM INFORMATION */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.5 }}
-            className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-center text-xs font-medium text-slate-400"
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-center text-xs font-medium text-slate-400"
           >
             <span className="flex items-center gap-2">
               <FiCheckCircle className="text-emerald-500" />
               PDF support
             </span>
-
             <span className="flex items-center gap-2">
               <FiCheckCircle className="text-emerald-500" />
               AI-powered analysis
             </span>
-
             <span className="flex items-center gap-2">
               <FiCheckCircle className="text-emerald-500" />
               Personalized insights
