@@ -24,31 +24,36 @@
 
 ## 📖 About FresherAI
 
-**FresherAI** helps users prepare for job opportunities through a set of connected tools:
+**FresherAI** is an AI-powered career preparation platform designed to help students, freshers, and job seekers prepare for job opportunities.
 
-- 📄 Build an ATS-conscious resume.
-- 🎯 Analyze a PDF resume and review AI-generated feedback.
-- 🤖 Practice HR and technical interviews with an AI interviewer.
-- 📊 Review interview feedback and dashboard analytics.
-- 🗺️ Generate a role-based learning roadmap with suggested resources.
-- 💳 Manage interview coins through a billing interface.
+The platform brings together:
 
-The application uses a React frontend and an Express API Gateway. The gateway routes requests to separate Auth, Resume, Interview, Roadmap, and Billing services.
+- 📄 Resume building.
+- 🎯 AI-powered resume scoring.
+- 🤖 HR and technical mock interviews.
+- 📊 Performance reports and dashboard analytics.
+- 🗺️ Personalized learning roadmaps.
+- 💳 Interview-coin management and a billing interface.
 
-> 🚧 **Development status:** FresherAI is under active development. The main workflows are implemented, but production security, payment handling, validation, and end-to-end testing require further work. In particular, billing should not be enabled for real purchases until coin crediting is secured.
+FresherAI uses a React frontend connected to an Express API Gateway. The gateway forwards requests to separate services for authentication, resume analysis, interviews, roadmaps, and billing.
+
+> 🚧 **Development status:** FresherAI is under active development. Core workflows are implemented, but security hardening, billing safety, validation, and end-to-end testing are still required. Billing should not be enabled for real purchases until payment-linked coin crediting is secured.
 
 ---
 
 ## 🧭 Table of Contents
 
 - [Features](#-features)
-- [Architecture](#-architecture)
+- [System Architecture](#-system-architecture)
+- [Application Flow](#-application-flow)
 - [Authentication Flow](#-authentication-flow)
 - [Resume Scorer Flow](#-resume-scorer-flow)
 - [Resume Builder Flow](#-resume-builder-flow)
 - [AI Interview Flow](#-ai-interview-flow)
+- [Interview LangGraph Workflow](#-interview-langgraph-workflow)
 - [Dashboard Analytics](#-dashboard-analytics)
 - [Roadmap Generation Flow](#-roadmap-generation-flow)
+- [Roadmap LangGraph Workflow](#-roadmap-langgraph-workflow)
 - [Billing and Interview Coins](#-billing-and-interview-coins)
 - [Project Structure](#-project-structure)
 - [Tech Stack](#-tech-stack)
@@ -56,185 +61,270 @@ The application uses a React frontend and an Express API Gateway. The gateway ro
 - [API Endpoints](#-api-endpoints)
 - [Getting Started](#-getting-started)
 - [Docker](#-docker)
-- [Known Limitations and Next Steps](#-known-limitations-and-next-steps)
+- [Known Limitations](#-known-limitations-and-next-steps)
 
 ---
 
 ## ✨ Features
 
-### 🔐 Authentication
+### 🔐 Authentication and User Management
 
 - Google sign-in using Firebase Authentication.
-- Firebase ID-token verification using Firebase Admin.
-- MongoDB user records with profile details and interview-coin balance.
-- Redis-backed sessions and a session cookie.
-- Protected frontend routes and gateway authentication.
+- Firebase ID-token verification through Firebase Admin.
+- MongoDB user records.
+- Redis-backed sessions.
+- User profile and interview-coin balance.
+- Protected application routes.
 
-### 📄 Resume Scorer
+### 📄 AI Resume Scorer
 
 - PDF selection and drag-and-drop upload.
-- Server-side PDF text extraction.
-- AI-generated score, suggested role, strengths, weaknesses, missing skills, and recommendations.
+- PDF text extraction.
+- AI-generated resume score.
+- Strengths, weaknesses, missing skills, suggested role, and recommendations.
 - MongoDB persistence and Redis caching.
-- Re-upload flow that keeps the previous analysis until a replacement succeeds.
+- Resume re-upload while retaining the previous result until a replacement succeeds.
 
 ### 📝 Resume Builder
 
-- Six sections: personal information, summary, skills, experience, projects, and education.
-- Responsive form navigation and ATS-style preview.
-- Browser print-to-PDF flow.
-- A frontend request to deduct coins before downloading.
+- Six-step resume-building workflow.
+- Personal information, summary, skills, experience, projects, and education.
+- Responsive ATS-style preview.
+- Browser print-to-PDF support.
+- Coin deduction request before downloading.
 
 ### 🤖 AI Mock Interviews
 
-- HR and technical interview setup.
-- Optional resume context for question generation.
-- AI-generated questions with difficulty and time limits.
-- Written answers, browser speech recognition, webcam preview, and a Monaco code editor.
-- Per-answer AI feedback and a final interview report.
-- Interview history and dashboard statistics.
+- HR and technical interview modes.
+- Role-based and optional resume-based question generation.
+- AI-generated questions, difficulty, and timers.
+- Written answers and browser speech recognition.
+- Webcam preview and AI avatar.
+- Monaco code editor for coding answers.
+- Per-answer feedback and final performance report.
+
+### 📊 Dashboard
+
+- Total interviews.
+- Total generated questions.
+- Completed interviews.
+- Average score for completed interviews.
+- Technical and HR performance charts.
 
 ### 🗺️ Roadmap Builder
 
-- Generate a learning path for a target role and target package.
-- Optionally use the user's resume analysis as context.
-- View expandable learning modules with duration, difficulty, and resource links.
-- Reopen saved roadmaps through the history drawer.
+- Generate a learning path using a target role and target package.
+- Optional resume-based context.
+- Learning modules with difficulty, duration, and description.
+- Suggested article and YouTube links.
+- Roadmap history.
 
 ### 💳 Billing — In Progress
 
 - Free and Starter coin-pack UI.
-- Razorpay order creation and signature-verification routes.
-- Checkout interface and a separate coin-credit request.
+- Razorpay checkout.
+- Order creation and payment-signature verification routes.
+- Coin-credit request after verification.
 
-**Payment-linked coin crediting is not yet secure or production-ready.**
+> ⚠️ Payment-linked coin crediting is not yet secure. Real purchases should remain disabled until the billing flow is hardened.
 
 ---
 
-## 🏗️ Architecture
+## 🏗️ System Architecture
 
-```mermaid
-flowchart TB
-    Browser["React + Vite frontend"]
-    Firebase["Firebase Authentication"]
-    Gateway["Express API Gateway"]
-
-    Auth["Auth Service"]
-    Resume["Resume Service"]
-    Interview["Interview Service"]
-    Roadmap["Roadmap Service"]
-    Billing["Billing Service"]
-
-    MongoDB[("MongoDB")]
-    Redis[("Redis")]
-    Groq["Groq LLM via LangChain"]
-    YouTube["YouTube Data API"]
-    Razorpay["Razorpay"]
-
-    Browser -->|"Google sign-in"| Firebase
-    Browser -->|"HTTP requests + session cookie"| Gateway
-
-    Gateway --> Auth
-    Gateway -->|"Authenticated + user ID"| Resume
-    Gateway -->|"Authenticated + user ID"| Interview
-    Gateway -->|"Authenticated + user ID"| Roadmap
-    Gateway -->|"Authenticated + user ID"| Billing
-
-    Auth --> Firebase
-    Auth --> MongoDB
-    Auth --> Redis
-
-    Resume --> MongoDB
-    Resume --> Redis
-    Resume --> Groq
-
-    Interview --> MongoDB
-    Interview --> Redis
-    Interview --> Groq
-
-    Roadmap --> MongoDB
-    Roadmap --> Redis
-    Roadmap --> Groq
-    Roadmap --> YouTube
-
-    Billing --> MongoDB
-    Billing --> Razorpay
+```text
+                          ┌─────────────────────────────┐
+                          │       React Frontend        │
+                          │  Vite + Tailwind + Motion   │
+                          └──────────────┬──────────────┘
+                                         │
+                           HTTP requests + session cookie
+                                         │
+                                         ▼
+                          ┌─────────────────────────────┐
+                          │        API Gateway          │
+                          │ Express + Auth Middleware   │
+                          └──────────────┬──────────────┘
+                                         │
+          ┌────────────────┬─────────────┼─────────────┬────────────────┐
+          │                │             │             │                │
+          ▼                ▼             ▼             ▼                ▼
+  ┌──────────────┐ ┌──────────────┐ ┌────────────┐ ┌─────────────┐ ┌─────────────┐
+  │ Auth Service │ │ Resume       │ │ Interview  │ │ Roadmap     │ │ Billing     │
+  │              │ │ Service      │ │ Service    │ │ Service     │ │ Service     │
+  └──────┬───────┘ └──────┬───────┘ └─────┬──────┘ └──────┬──────┘ └──────┬──────┘
+         │                │               │               │               │
+         ▼                ▼               ▼               ▼               ▼
+  Firebase Auth     PDF Extraction    LangGraph       LangGraph       Razorpay
+  MongoDB           Groq LLM          Groq LLM        Groq LLM        MongoDB
+  Redis Sessions    MongoDB           MongoDB         YouTube API
+                    Redis Cache       Redis Cache     MongoDB + Redis
 ```
 
 ### Service responsibilities
 
 | Component | Responsibility |
 | --- | --- |
-| **Frontend** | User interface, route protection, forms, interview interaction, and charts |
-| **API Gateway** | Request routing, CORS, session checks, and user-ID forwarding |
-| **Auth Service** | Firebase token verification, user records, sessions, and coin endpoints |
-| **Resume Service** | PDF upload, text extraction, AI analysis, persistence, and caching |
-| **Interview Service** | Question generation, answer feedback, final reports, and analytics |
-| **Roadmap Service** | Roadmap generation, resource enrichment, history, and caching |
+| **Frontend** | User interface, forms, route protection, interview interactions, charts |
+| **API Gateway** | Request routing, CORS, session checks, user-ID forwarding |
+| **Auth Service** | Firebase verification, user records, sessions, coin endpoints |
+| **Resume Service** | PDF extraction, AI resume analysis, result storage |
+| **Interview Service** | Question generation, feedback, reports, interview analytics |
+| **Roadmap Service** | Roadmap generation, learning resources, history |
 | **Billing Service** | Razorpay order creation and payment-signature verification |
+| **MongoDB** | Persistent user, resume, interview, roadmap, and billing records |
+| **Redis** | Sessions and cached application data |
 
-The gateway validates Redis-backed sessions for Resume, Interview, Roadmap, and Billing requests. It forwards the authenticated user ID in `x-user-id`.
+The gateway authenticates Resume, Interview, Roadmap, and Billing requests, then forwards the authenticated user ID as `x-user-id`.
 
-> The downstream services rely on this header. They should only be reachable through trusted infrastructure that prevents clients from bypassing the gateway or supplying their own user identity.
+> Internal services trust this forwarded header. Production deployment must prevent untrusted users from bypassing the gateway and directly supplying their own user ID.
+
+---
+
+## 🧭 Application Flow
+
+```text
+                    ┌────────────────────┐
+                    │  User opens site   │
+                    └─────────┬──────────┘
+                              │
+                              ▼
+                    ┌────────────────────┐
+                    │  Google sign-in    │
+                    │  Firebase Auth     │
+                    └─────────┬──────────┘
+                              │
+                              ▼
+                    ┌────────────────────┐
+                    │     Dashboard      │
+                    └─────────┬──────────┘
+                              │
+       ┌──────────────────────┼─────────────────────┐
+       │                      │                     │
+       ▼                      ▼                     ▼
+┌──────────────┐     ┌─────────────────┐    ┌────────────────┐
+│ Resume tools │     │ AI Interview    │    │ Roadmap Builder│
+├──────────────┤     ├─────────────────┤    ├────────────────┤
+│ Build resume │     │ Choose role     │    │ Choose role    │
+│ Score resume │     │ Answer questions│    │ Generate path  │
+│ View feedback│     │ View report     │    │ View modules   │
+└──────────────┘     └────────┬────────┘    └────────────────┘
+                              │
+                              ▼
+                    ┌────────────────────┐
+                    │ Dashboard analytics│
+                    └────────────────────┘
+```
 
 ---
 
 ## 🔐 Authentication Flow
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant F as React frontend
-    participant FB as Firebase
-    participant G as API Gateway
-    participant A as Auth Service
-    participant M as MongoDB
-    participant R as Redis
-
-    U->>F: Select Google sign-in
-    F->>FB: Open sign-in popup
-    FB-->>F: Firebase ID token
-    F->>G: POST /api/auth/login
-    G->>A: Forward token
-    A->>FB: Verify ID token
-    A->>M: Find or create user
-    A->>R: Store session
-    A-->>F: Session cookie + user details
-    F->>G: GET /api/me
-    G->>R: Validate session
-    G-->>F: Current user
+```text
+┌────────────────────┐
+│ User clicks Google │
+│ sign-in            │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ Firebase sign-in   │
+│ returns ID token   │
+└─────────┬──────────┘
+          │
+          ▼
+┌─────────────────────────┐
+│ POST /api/auth/login    │
+│ through API Gateway     │
+└─────────┬───────────────┘
+          │
+          ▼
+┌─────────────────────────┐
+│ Auth Service verifies   │
+│ token with Firebase     │
+└─────────┬───────────────┘
+          │
+          ▼
+┌─────────────────────────┐
+│ Find or create user     │
+│ in MongoDB              │
+└─────────┬───────────────┘
+          │
+          ▼
+┌─────────────────────────┐
+│ Create Redis session    │
+│ and return cookie       │
+└─────────┬───────────────┘
+          │
+          ▼
+┌─────────────────────────┐
+│ Frontend calls /api/me  │
+│ to restore the session  │
+└─────────────────────────┘
 ```
 
-The session record includes user details and the interview-coin balance. The frontend uses the current user to protect routes and show account information.
-
-**Current limitation:** cookie option names and deployment settings need correction and testing. The source currently uses lowercase `httponly` and `samesite`; Express expects `httpOnly` and `sameSite`.
+> The current cookie options require correction: Express expects `httpOnly` and `sameSite`, while the current code uses lowercase option names. Local HTTP and deployed HTTPS settings also need to be tested.
 
 ---
 
 ## 📄 Resume Scorer Flow
 
-```mermaid
-flowchart LR
-    A["Select PDF"] --> B["Gateway session check"]
-    B --> C["Resume Service"]
-    C --> D["Extract PDF text"]
-    D --> E["Groq resume analysis"]
-    E --> F["Parse and normalize JSON"]
-    F --> G[("MongoDB")]
-    G --> H[("Redis cache")]
-    H --> I["Redux state"]
-    I --> J["Resume insights UI"]
+```text
+┌────────────────────────────┐
+│ User selects a PDF resume  │
+└─────────────┬──────────────┘
+              │
+              ▼
+┌────────────────────────────┐
+│ Frontend requests coin     │
+│ deduction and uploads PDF  │
+└─────────────┬──────────────┘
+              │
+              ▼
+┌────────────────────────────┐
+│ Gateway checks session and │
+│ forwards authenticated ID  │
+└─────────────┬──────────────┘
+              │
+              ▼
+┌────────────────────────────┐
+│ Resume Service extracts    │
+│ text from the PDF          │
+└─────────────┬──────────────┘
+              │
+              ▼
+┌────────────────────────────┐
+│ Resume Agent sends text    │
+│ to Groq via LangChain      │
+└─────────────┬──────────────┘
+              │
+              ▼
+┌────────────────────────────┐
+│ Parse and normalize        │
+│ AI-generated JSON          │
+└─────────────┬──────────────┘
+              │
+              ▼
+┌────────────────────────────┐
+│ Save in MongoDB and        │
+│ cache result in Redis      │
+└─────────────┬──────────────┘
+              │
+              ▼
+┌────────────────────────────┐
+│ Redux stores result and    │
+│ frontend displays insights │
+└────────────────────────────┘
 ```
 
-1. The user selects a PDF; the frontend checks the file type and size.
-2. The frontend requests a coin deduction and sends the PDF as `multipart/form-data`.
-3. The gateway authenticates the session and forwards the user ID.
-4. The Resume Service extracts text and sends it to the resume analysis agent.
-5. The service parses and normalizes the model response.
-6. The result is saved in MongoDB and cached in Redis.
-7. The frontend stores the result in Redux and renders the score and insights.
+The analysis can include:
 
-The result includes fields such as `score`, `suggestedRole`, `strengths`, `weaknesses`, `missingSkills`, and `recommendations`.
+- Resume score.
+- Suggested role.
+- Strengths and weaknesses.
+- Missing skills.
+- Recommendations.
+- Extracted resume details.
 
 > The frontend currently requests a **10-coin deduction before analysis**. A failed analysis can still leave the user charged.
 
@@ -242,167 +332,446 @@ The result includes fields such as `score`, `suggestedRole`, `strengths`, `weakn
 
 ## 📝 Resume Builder Flow
 
-```mermaid
-flowchart LR
-    A["Personal information"] --> B["Summary"]
-    B --> C["Skills"]
-    C --> D["Experience"]
-    D --> E["Projects"]
-    E --> F["Education"]
-    F --> G["ATS-style preview"]
-    G --> H["Coin request"]
-    H --> I["Browser print / save as PDF"]
+```text
+┌─────────────────────────┐
+│ 1. Personal information │
+└────────────┬────────────┘
+             ▼
+┌─────────────────────────┐
+│ 2. Professional summary│
+└────────────┬────────────┘
+             ▼
+┌─────────────────────────┐
+│ 3. Skills               │
+└────────────┬────────────┘
+             ▼
+┌─────────────────────────┐
+│ 4. Experience           │
+└────────────┬────────────┘
+             ▼
+┌─────────────────────────┐
+│ 5. Projects             │
+└────────────┬────────────┘
+             ▼
+┌─────────────────────────┐
+│ 6. Education            │
+└────────────┬────────────┘
+             ▼
+┌─────────────────────────┐
+│ ATS-style preview       │
+└────────────┬────────────┘
+             ▼
+┌─────────────────────────┐
+│ Coin deduction request  │
+│ and browser print to PDF│
+└─────────────────────────┘
 ```
 
-The builder uses local React state for its form data and renders a responsive preview. `react-to-print` opens the browser print dialog.
-
-> Builder form data is currently held locally and is not persisted in the backend. Downloading requests a 10-coin deduction before the print dialog opens.
+Builder data is currently stored in local React state and is not saved to the backend.
 
 ---
 
 ## 🤖 AI Interview Flow
 
-### User journey
+### User-facing interview journey
 
-1. Choose an interview role and select **HR** or **technical**.
-2. Optionally provide resume context.
-3. Start the interview and load the saved question set.
-4. Answer each question using text, supported browser speech recognition, or the code editor.
-5. Receive AI feedback for each answer.
-6. After the last answer, open the final performance report.
-7. View aggregate interview analytics on the dashboard.
-
-### LangGraph workflow
-
-The interview graph has three AI nodes: question generation, feedback, and summary. The controller invokes the graph separately when starting an interview and when submitting an answer.
-
-```mermaid
-flowchart TD
-    UI["Frontend: start interview or submit answer"]
-    Controller["Interview controller"]
-    Router{"Graph action"}
-
-    UI --> Controller --> Router
-
-    Router -->|"start"| InterviewNode["Interview node"]
-    InterviewNode --> InterviewAgent["Interview agent"]
-    InterviewAgent --> Questions["Groq: generate question set"]
-    Questions --> Save["Controller saves interview in MongoDB"]
-
-    Router -->|"feedback"| FeedbackNode["Feedback node"]
-    FeedbackNode --> FeedbackAgent["Feedback agent"]
-    FeedbackAgent --> Feedback["Groq: evaluate current answer"]
-
-    Feedback --> Completed{"Last question?"}
-    Completed -->|"No"| Next["Return feedback + next saved question"]
-    Completed -->|"Yes"| SummaryNode["Summary node"]
-    SummaryNode --> SummaryAgent["Summary agent"]
-    SummaryAgent --> Report["Groq: generate final report"]
-    Report --> Persist["Controller saves completed interview"]
+```text
+┌─────────────────────────────┐
+│ Select role and interview   │
+│ type: HR or Technical       │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Optionally provide resume   │
+│ context                     │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Start interview             │
+│ POST /api/interview/start   │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Backend generates and      │
+│ stores a question set       │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ User answers current        │
+│ question                    │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ POST /api/interview/answer  │
+│ and receive AI feedback     │
+└──────────────┬──────────────┘
+               │
+               ▼
+       ┌─────────────────┐
+       │ Last question?  │
+       └───────┬─────────┘
+               │
+       ┌───────┴────────┐
+       │                │
+      No               Yes
+       │                │
+       ▼                ▼
+┌───────────────┐ ┌────────────────────┐
+│ Show next     │ │ Generate final     │
+│ saved question│ │ performance report │
+└───────┬───────┘ └─────────┬──────────┘
+        │                    │
+        └──► Repeat          ▼
+                    ┌────────────────────┐
+                    │ View report and    │
+                    │ dashboard analytics│
+                    └────────────────────┘
 ```
 
-**Important:** the graph generates a question set at the start. The application then advances through the saved questions; it does not generate a new question after every answer.
+### Interview room
 
-### Interview data
+The frontend supports:
 
-The interview document stores:
+- Written answers.
+- Browser speech recognition when supported.
+- Browser speech synthesis.
+- Webcam preview.
+- AI avatar video.
+- Countdown timer and client-side automatic submission.
+- Monaco code editor.
 
-- User ID, target role, interview type, and status.
-- Current question index.
-- Questions, answers, difficulty, timer, and feedback.
-- Final score, summary, strengths, weaknesses, and recommendations.
+Browser support and permissions vary. The timer is currently client-side and is not enforced by the backend.
 
-The feedback model includes dimensions such as correctness, clarity, relevance, communication, problem solving, and creativity.
+---
 
-### Browser capabilities
+## 🧠 Interview LangGraph Workflow
 
-The interview room uses browser APIs for speech synthesis, optional speech recognition, and webcam preview. Availability and permissions vary by browser. The countdown and automatic submission are currently client-side and need further testing; they are not server-enforced.
+The Interview Service uses a LangGraph state graph with three nodes:
+
+1. **Interview Agent** — generates the question set.
+2. **Feedback Agent** — evaluates a submitted answer.
+3. **Summary Agent** — generates the final report after the last answer.
+
+```text
+                     ┌──────────────────────────────┐
+                     │       Frontend request       │
+                     │ Start interview / answer     │
+                     └──────────────┬───────────────┘
+                                    │
+                                    ▼
+                     ┌──────────────────────────────┐
+                     │     Interview Controller     │
+                     │     graph.invoke(state)      │
+                     └──────────────┬───────────────┘
+                                    │
+                                    ▼
+                     ┌──────────────────────────────┐
+                     │       LangGraph Router       │
+                     │       Read state.action      │
+                     └──────────────┬───────────────┘
+                                    │
+              ┌─────────────────────┴─────────────────────┐
+              │                                           │
+              ▼                                           ▼
+    ┌────────────────────┐                    ┌────────────────────┐
+    │ action = "start"   │                    │ action = "feedback"│
+    └─────────┬──────────┘                    └─────────┬──────────┘
+              │                                         │
+              ▼                                         ▼
+    ┌────────────────────┐                    ┌────────────────────┐
+    │ Interview Node     │                    │ Feedback Node      │
+    └─────────┬──────────┘                    └─────────┬──────────┘
+              │                                         │
+              ▼                                         ▼
+    ┌────────────────────┐                    ┌────────────────────┐
+    │ Interview Agent    │                    │ Feedback Agent     │
+    │ HR / technical     │                    │ Answer evaluation  │
+    │ question prompt    │                    │ prompt             │
+    └─────────┬──────────┘                    └─────────┬──────────┘
+              │                                         │
+              ▼                                         ▼
+    ┌────────────────────┐                    ┌────────────────────┐
+    │ Groq LLM           │                    │ Groq LLM           │
+    └─────────┬──────────┘                    └─────────┬──────────┘
+              │                                         │
+              ▼                                         ▼
+    ┌────────────────────┐                    ┌────────────────────┐
+    │ Question set JSON  │                    │ Feedback JSON      │
+    └─────────┬──────────┘                    └─────────┬──────────┘
+              │                                         │
+              ▼                                         ▼
+    ┌────────────────────┐                    ┌────────────────────┐
+    │ Graph ends         │                    │ Last answer?       │
+    └─────────┬──────────┘                    └─────────┬──────────┘
+              │                                         │
+              ▼                              ┌───────────┴───────────┐
+    ┌────────────────────┐                   │                       │
+    │ Controller saves   │                  No                      Yes
+    │ question set       │                   │                       │
+    └────────────────────┘                   ▼                       ▼
+                                    ┌────────────────┐    ┌──────────────────┐
+                                    │ Graph ends     │    │ Summary Node     │
+                                    │ Return feedback│    └────────┬─────────┘
+                                    │ + next question│             │
+                                    └────────────────┘             ▼
+                                                        ┌──────────────────┐
+                                                        │ Summary Agent    │
+                                                        │ + Groq LLM       │
+                                                        └────────┬─────────┘
+                                                                 │
+                                                                 ▼
+                                                        ┌──────────────────┐
+                                                        │ Final report JSON│
+                                                        └────────┬─────────┘
+                                                                 │
+                                                                 ▼
+                                                        ┌──────────────────┐
+                                                        │ Save completed   │
+                                                        │ interview        │
+                                                        └──────────────────┘
+```
+
+**Implementation detail:** question generation and answer feedback happen in separate graph invocations. The initial invocation generates a set of questions; subsequent answer submissions evaluate the current saved question.
+
+### Final report can include
+
+- Overall score.
+- Interview summary.
+- Strengths.
+- Weaknesses.
+- Recommendations.
+- Per-question answers and feedback.
 
 ---
 
 ## 📊 Dashboard Analytics
 
-The dashboard requests the authenticated user's interview history and displays:
+```text
+┌───────────────────────────┐
+│ GET /api/interview/all    │
+└─────────────┬─────────────┘
+              │
+              ▼
+┌───────────────────────────┐
+│ Check user analytics      │
+│ cache in Redis            │
+└─────────────┬─────────────┘
+              │
+      ┌───────┴────────┐
+      │                │
+   Cache hit        Cache miss
+      │                │
+      ▼                ▼
+┌─────────────┐  ┌──────────────────────┐
+│ Return      │  │ Read interviews from │
+│ cached data │  │ MongoDB              │
+└─────────────┘  └──────────┬───────────┘
+                            │
+                            ▼
+                 ┌──────────────────────┐
+                 │ Calculate totals and │
+                 │ HR/technical metrics │
+                 └──────────┬───────────┘
+                            │
+                            ▼
+                 ┌──────────────────────┐
+                 │ Cache and return     │
+                 │ dashboard data       │
+                 └──────────────────────┘
+```
 
-- Total interviews.
-- Total questions.
-- Completed interviews.
-- Average score for completed interviews.
-- Technical and HR performance charts across feedback dimensions.
-
-The Interview Service caches the analytics response in Redis and invalidates it when interview data changes.
-
-> **Known mismatch:** the current `totalQuestions` calculation counts generated questions across interviews, including unanswered ones, while the dashboard labels it “Questions Solved.”
+> The current backend counts generated questions across interviews, including unanswered questions. The dashboard label “Questions Solved” should be corrected or the calculation changed.
 
 ---
 
 ## 🗺️ Roadmap Generation Flow
 
-```mermaid
-flowchart TD
-    A["Role + target package + optional resume"] --> B["POST /api/roadmap/generate"]
-    B --> C["Roadmap LangGraph"]
-    C --> D["Roadmap agent"]
-    D --> E["Groq: generate modules"]
-    E --> F["Resource agent"]
-    F --> G["Groq: suggest article links"]
-    F --> H["YouTube Data API: search tutorials"]
-    G --> I["Enriched roadmap"]
-    H --> I
-    I --> J[("MongoDB")]
-    J --> K[("Redis cache")]
-    K --> L["Expandable module UI + history"]
+```text
+┌─────────────────────────────┐
+│ User enters target role     │
+│ and target package          │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Optional resume context     │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Frontend requests coin      │
+│ deduction                   │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ POST /api/roadmap/generate  │
+│ through authenticated       │
+│ API Gateway                 │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Roadmap Service invokes     │
+│ the LangGraph workflow      │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Generate roadmap modules    │
+│ and suggested resources     │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Save in MongoDB and cache   │
+│ in Redis                    │
+└──────────────┬──────────────┘
+               │
+               ▼
+┌─────────────────────────────┐
+│ Show roadmap overview,     │
+│ modules, and history        │
+└─────────────────────────────┘
 ```
 
-The Roadmap Service uses two sequential LangGraph nodes:
+> The frontend currently requests **20 coins before generation**. A failed request can still leave the user charged.
 
-1. **Roadmap agent:** generates a structured learning path for the role, target package, and optional resume data.
-2. **Resource agent:** requests article suggestions and searches YouTube for videos for each module.
+---
 
-Each module can include a title, description, difficulty, duration, article URL, and YouTube URL. Saved roadmaps are scoped to the user and can be reopened from history.
+## 🧠 Roadmap LangGraph Workflow
 
-> Suggested links are not guaranteed to be correct or official. The frontend currently requests **20 coins before generation**, so failures can still leave the user charged.
+Unlike the interview graph, the roadmap graph runs its nodes sequentially:
+
+1. **Roadmap Agent** creates the learning modules.
+2. **Resource Agent** adds article and YouTube suggestions.
+
+```text
+┌──────────────────────────────────────┐
+│            Frontend UI               │
+│ Role + package + optional resume     │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│         Roadmap Controller           │
+│          graph.invoke(state)         │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│          LangGraph START             │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│           Roadmap Agent              │
+│ Builds prompt using role, package,   │
+│ and optional resume information      │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│              Groq LLM                │
+│ Generates roadmap JSON and modules   │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│           Resource Agent             │
+│ Processes each generated module      │
+└──────────────────┬───────────────────┘
+                   │
+        ┌──────────┴───────────┐
+        │                      │
+        ▼                      ▼
+┌──────────────────┐  ┌────────────────────┐
+│ Groq suggests    │  │ YouTube Data API   │
+│ article links    │  │ searches for videos│
+└────────┬─────────┘  └─────────┬──────────┘
+         │                      │
+         └──────────┬───────────┘
+                    │
+                    ▼
+┌──────────────────────────────────────┐
+│       Enriched roadmap JSON          │
+│ Modules + article and video links    │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│           LangGraph END              │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│ Controller saves result in MongoDB   │
+│ and uses Redis for caching           │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+┌──────────────────────────────────────┐
+│ Frontend displays expandable modules │
+│ and saved roadmap history            │
+└──────────────────────────────────────┘
+```
+
+Suggested article and video links should be checked before being treated as trusted resources.
 
 ---
 
 ## 💳 Billing and Interview Coins
 
-### Current implementation
+### Current billing flow
 
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant F as Frontend
-    participant B as Billing Service
-    participant RP as Razorpay
-    participant A as Auth Service
-
-    U->>F: Choose Starter pack
-    F->>B: Create order
-    B->>RP: Create Razorpay order
-    RP-->>F: Checkout payment result
-    F->>B: Verify payment signature
-    F->>A: Request coin addition
-    A-->>F: Updated balance
+```text
+┌──────────────────────────┐
+│ User chooses coin pack   │
+└────────────┬─────────────┘
+             ▼
+┌──────────────────────────┐
+│ Billing Service creates  │
+│ a Razorpay order         │
+└────────────┬─────────────┘
+             ▼
+┌──────────────────────────┐
+│ Razorpay Checkout opens  │
+└────────────┬─────────────┘
+             ▼
+┌──────────────────────────┐
+│ Frontend requests        │
+│ signature verification  │
+└────────────┬─────────────┘
+             ▼
+┌──────────────────────────┐
+│ Frontend separately      │
+│ requests coin credit     │
+└──────────────────────────┘
 ```
 
-The current Starter configuration is **₹199 for 300 coins**. New user records start with a default balance of **150 coins**.
+Current plan configuration:
 
-### ⚠️ Payment security status
+- **Free:** 150 initial interview coins.
+- **Starter:** ₹199 for 300 interview coins.
+
+### ⚠️ Billing security
 
 **Do not enable real purchases yet.**
 
-The current `/api/auth/add-coins` endpoint accepts a client-supplied amount without proving that it corresponds to a verified payment. Payment verification and coin crediting are separate requests, and the billing verification flow needs ownership checks and idempotent processing.
+The current `/api/auth/add-coins` endpoint accepts a client-supplied amount without proving that it corresponds to a verified payment. Payment verification and coin crediting are separate requests.
 
 Before production:
 
-- Calculate prices and coin amounts on the server.
-- Verify that the payment belongs to the authenticated user and expected order.
-- Credit coins only through a trusted, payment-linked backend workflow.
+- Determine plan prices and coin amounts on the server.
+- Verify payment ownership and expected order details.
+- Credit coins only through a trusted backend payment workflow.
 - Prevent duplicate credits on retries.
-- Test payment success, failure, cancellation, and recovery.
-
-Coin deductions also currently rely on client-supplied amounts and are not a reliable transactional billing system.
+- Test successful, failed, cancelled, and repeated payments.
 
 ---
 
@@ -411,34 +780,77 @@ Coin deductions also currently rely on client-supplied amounts and are not a rel
 ```text
 FresherAI/
 ├── README.md
+│
 ├── backend/
-│   ├── docker-compose.yml         # Redis service
-│   ├── package.json               # Shared backend dependencies
+│   ├── docker-compose.yml
+│   ├── package.json
+│   │
 │   ├── shared/
 │   │   └── redis/
+│   │       └── redis.js
+│   │
 │   ├── gateway/
 │   │   ├── controllers/
 │   │   ├── middleware/
 │   │   ├── utils/
 │   │   ├── Dockerfile
 │   │   └── index.js
+│   │
 │   └── services/
-│       ├── auth/                  # Firebase, sessions, users, coins
-│       ├── resume/                # PDF extraction and resume analysis
-│       ├── interview/             # LangGraph interview workflow
-│       ├── roadmap/               # Roadmap and resource workflow
-│       └── billing/               # Razorpay order and verification
+│       ├── auth/
+│       │   ├── configs/
+│       │   ├── controllers/
+│       │   ├── models/
+│       │   ├── routes/
+│       │   └── Dockerfile
+│       │
+│       ├── resume/
+│       │   ├── agents/
+│       │   ├── config/
+│       │   ├── controllers/
+│       │   ├── middleware/
+│       │   ├── models/
+│       │   ├── routes/
+│       │   └── Dockerfile
+│       │
+│       ├── interview/
+│       │   ├── agents/
+│       │   ├── config/
+│       │   ├── controllers/
+│       │   ├── graph/
+│       │   ├── models/
+│       │   ├── prompts/
+│       │   ├── routes/
+│       │   └── Dockerfile
+│       │
+│       ├── roadmap/
+│       │   ├── agents/
+│       │   ├── configs/
+│       │   ├── controllers/
+│       │   ├── graph/
+│       │   ├── models/
+│       │   ├── routes/
+│       │   └── Dockerfile
+│       │
+│       └── billing/
+│           ├── config/
+│           ├── controllers/
+│           ├── modles/
+│           ├── routes/
+│           └── Dockerfile
+│
 └── frontend/
     ├── public/
     ├── src/
-    │   ├── apis/                  # API helpers
+    │   ├── apis/
+    │   ├── assets/
     │   ├── components/
     │   │   ├── interview/
     │   │   ├── resume/
     │   │   └── roadmap/
-    │   ├── pages/                 # Application pages
-    │   ├── redux/                 # Shared resume-analysis state
-    │   ├── utils/                 # Axios and Firebase setup
+    │   ├── pages/
+    │   ├── redux/
+    │   ├── utils/
     │   ├── App.jsx
     │   └── main.jsx
     └── package.json
@@ -451,22 +863,22 @@ FresherAI/
 | Area | Technologies |
 | --- | --- |
 | Frontend | React, Vite, React Router, Redux Toolkit |
-| UI | Tailwind CSS, Motion, React Icons |
+| Styling | Tailwind CSS, Motion, React Icons |
 | Charts and editor | Recharts, Monaco Editor, React Circular Progressbar |
-| PDF | `pdf-parse`, Multer, `react-to-print` |
-| Backend | Node.js, Express, `express-http-proxy` |
-| Storage | MongoDB, Mongoose, Redis |
+| Backend | Node.js, Express, express-http-proxy |
+| Database and cache | MongoDB, Mongoose, Redis |
 | AI | Groq, LangChain, LangGraph |
 | Authentication | Firebase Authentication, Firebase Admin |
+| Resume processing | Multer, pdf-parse, react-to-print |
 | Learning resources | YouTube Data API |
-| Payments | Razorpay — integration in progress |
+| Payments | Razorpay, integration in progress |
 | Containers | Docker, Docker Compose |
 
 ---
 
 ## 🌐 Frontend Routes
 
-| Route | Page |
+| Route | Purpose |
 | --- | --- |
 | `/` | Landing page and sign-in |
 | `/dashboard` | Dashboard and interview analytics |
@@ -475,8 +887,8 @@ FresherAI/
 | `/interview` | Interview setup |
 | `/interview/:id` | Interview room |
 | `/interview/:id/report` | Completed interview report |
-| `/roadmap` | Roadmap Builder and history |
-| `/billing` | Interview-coin pricing page |
+| `/roadmap` | Roadmap generation and history |
+| `/billing` | Interview-coin pricing |
 
 All routes except the landing page are protected by the frontend's current-user check.
 
@@ -484,17 +896,17 @@ All routes except the landing page are protected by the frontend's current-user 
 
 ## 🔌 API Endpoints
 
-All paths below are accessed through the API Gateway.
+All endpoints below are accessed through the API Gateway.
 
-### Authentication and user
+### Authentication
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/auth/login` | Verify a Firebase ID token and create a session |
-| `GET` | `/api/auth/logout` | Delete the session and clear the cookie |
-| `GET` | `/api/me` | Return the current session user |
-| `POST` | `/api/auth/user-coins` | Request a coin deduction |
-| `POST` | `/api/auth/add-coins` | Add a client-supplied amount; **not production-safe** |
+| `POST` | `/api/auth/login` | Verify Firebase token and create session |
+| `GET` | `/api/auth/logout` | Delete session and clear cookie |
+| `GET` | `/api/me` | Return current session user |
+| `POST` | `/api/auth/user-coins` | Request coin deduction |
+| `POST` | `/api/auth/add-coins` | Add client-supplied coins; not production-safe |
 
 ### Resume
 
@@ -503,18 +915,18 @@ All paths below are accessed through the API Gateway.
 | `POST` | `/api/resume/upload` | Upload and analyze a PDF |
 | `GET` | `/api/resume/get-resume` | Retrieve saved resume analysis |
 
-Upload field name: `resume`.
+The upload field name is `resume`.
 
 ### Interview
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/interview/start` | Generate questions and create an interview |
-| `POST` | `/api/interview/answer` | Submit an answer and receive feedback |
-| `GET` | `/api/interview/all` | Retrieve interview history and analytics |
+| `POST` | `/api/interview/start` | Generate questions and create interview |
+| `POST` | `/api/interview/answer` | Submit answer and receive feedback |
+| `GET` | `/api/interview/all` | Retrieve history and analytics |
 | `GET` | `/api/interview/:id` | Retrieve a user-owned interview |
 
-Example start request:
+Example:
 
 ```json
 {
@@ -525,7 +937,7 @@ Example start request:
 }
 ```
 
-Example answer request:
+Answer request:
 
 ```json
 {
@@ -538,11 +950,11 @@ Example answer request:
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/roadmap/generate` | Generate and save a roadmap |
-| `GET` | `/api/roadmap/all` | List the user's roadmaps |
-| `GET` | `/api/roadmap/:id` | Retrieve a user-owned roadmap |
+| `POST` | `/api/roadmap/generate` | Generate and save roadmap |
+| `GET` | `/api/roadmap/all` | List user-owned roadmaps |
+| `GET` | `/api/roadmap/:id` | Retrieve one user-owned roadmap |
 
-Example generation request:
+Example:
 
 ```json
 {
@@ -556,8 +968,8 @@ Example generation request:
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/billing/create` | Create a Razorpay order |
-| `POST` | `/api/billing/verify` | Verify a payment signature |
+| `POST` | `/api/billing/create` | Create Razorpay order |
+| `POST` | `/api/billing/verify` | Verify payment signature |
 
 ---
 
@@ -567,31 +979,31 @@ Example generation request:
 
 - Node.js 22.
 - npm.
-- MongoDB connection.
+- MongoDB.
 - Redis.
 - Firebase project and Admin service-account credentials.
 - Groq API key.
-- YouTube Data API key for roadmap video search.
+- YouTube Data API key for roadmap videos.
 - Razorpay test credentials for billing development.
-- Docker and Docker Compose if running Redis or backend images in containers.
+- Docker and Docker Compose if using containers.
 
 ### 1. Install dependencies
 
-Install the shared backend dependency:
+Install shared backend dependencies:
 
 ```bash
 cd backend
 npm ci
 ```
 
-Install each service in its own directory:
+Install gateway dependencies:
 
 ```bash
 cd gateway
 npm ci
 ```
 
-Repeat `npm ci` in:
+Run `npm ci` in each service directory:
 
 ```text
 backend/services/auth
@@ -608,11 +1020,11 @@ cd frontend
 npm ci
 ```
 
-> Some components currently import `framer-motion`, while the frontend manifest lists `motion`. Verify the dependency/imports are aligned before building.
+> Some frontend files import `framer-motion`, while the current frontend manifest lists `motion`. Align the dependency and imports before building.
 
-### 2. Configure the environment
+### 2. Configure environment variables
 
-Create environment files locally. These examples show the **direct Node.js defaults**; replace placeholders with your own values.
+The following examples use the application's direct Node.js default ports.
 
 #### `backend/gateway/.env`
 
@@ -642,7 +1054,7 @@ The current Firebase Admin configuration imports:
 backend/services/auth/serviceAccountKey.json
 ```
 
-Provide your Firebase Admin service-account JSON at that path for local development. **Never commit or share the file.**
+Provide your Firebase Admin credential at that path for local development. Never commit or share this file.
 
 #### `backend/services/resume/.env`
 
@@ -689,9 +1101,9 @@ VITE_FIREBASE_APIKEY=YOUR_FIREBASE_API_KEY
 VITE_RAZORPAY_KEY_ID=YOUR_RAZORPAY_TEST_KEY_ID
 ```
 
-Set `FRONTEND_URL` to the actual frontend origin and `VITE_BACKEND_URL` to the gateway address. The frontend Firebase configuration also contains project-specific values in `frontend/src/utils/firebase.js`; configure them for your own Firebase project.
+The Firebase client configuration in `frontend/src/utils/firebase.js` also contains project-specific values. Configure them for your Firebase project.
 
-**Never put Firebase Admin credentials, Razorpay secrets, Groq keys, database passwords, or session secrets in frontend `VITE_` variables.**
+**Never put Firebase Admin credentials, database passwords, Groq keys, or Razorpay secrets in frontend `VITE_` variables.**
 
 ### 3. Start Redis
 
@@ -701,20 +1113,14 @@ From `backend/`:
 docker compose up -d redis
 ```
 
-The current Compose file starts **Redis only**.
+The current Compose file starts Redis only.
 
-### 4. Start backend services
+### 4. Start the services
 
-Open a terminal for each service and run `npm run dev` in its directory:
-
-```bash
-cd backend/services/auth
-npm run dev
-```
-
-Repeat for:
+Open a separate terminal for each service and run `npm run dev` in:
 
 ```text
+backend/services/auth
 backend/services/resume
 backend/services/interview
 backend/services/roadmap
@@ -735,15 +1141,15 @@ cd frontend
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal, normally:
+Open the Vite URL shown in your terminal, normally:
 
 ```text
 http://localhost:5173
 ```
 
-### Local default ports
+### Direct Node.js default ports
 
-| Component | Default port when run directly |
+| Component | Port |
 | --- | ---: |
 | Frontend | `5173` |
 | Gateway | `6000` |
@@ -754,13 +1160,11 @@ http://localhost:5173
 | Billing | `6005` |
 | Redis | `6379` |
 
-> The app's cookie configuration currently needs correction. In particular, secure-cookie settings may affect local HTTP sign-in. Test authentication after fixing the option names and choosing settings for your environment.
-
 ---
 
 ## 🐳 Docker
 
-The gateway and all five services have Dockerfiles. Each Dockerfile expects **`backend/` as its build context**.
+The gateway and all five services have Dockerfiles. Use `backend/` as the build context.
 
 From the repository root:
 
@@ -775,7 +1179,7 @@ docker build -f backend/services/billing/Dockerfile -t fresherai-billing backend
 
 ### Dockerfile ports
 
-| Component | Port configured in its Dockerfile |
+| Component | Port |
 | --- | ---: |
 | Gateway | `8000` |
 | Auth | `8001` |
@@ -784,17 +1188,16 @@ docker build -f backend/services/billing/Dockerfile -t fresherai-billing backend
 | Roadmap | `8004` |
 | Billing | `8005` |
 
-These differ from some direct Node.js defaults. Configure the gateway's service URLs to match the ports and hostnames used by your deployment.
+### Docker configuration notes
 
-### Docker notes
-
-- `backend/.dockerignore` excludes `.env` files, `node_modules`, uploaded files, and Firebase service-account JSON from the build context.
-- Provide environment variables and secrets **at runtime**.
-- The current Auth Service imports its Firebase JSON file directly; a container must receive that file at `/app/services/auth/serviceAccountKey.json` through a secure runtime mechanism.
-- `localhost` inside a container refers to that container. Use Docker network service names for container-to-container traffic, or an appropriate host address for services running on your machine.
-- Docker `--env-file` may pass surrounding quotes literally. Use a Docker-compatible env file and verify values are formatted correctly.
-- `docker-compose.yml` currently defines Redis only; it does not start all application services.
-- Do not push images that contain `.env` files or service-account keys to a registry.
+- The Dockerfile ports differ from some direct Node.js defaults.
+- `backend/.dockerignore` excludes `.env`, `node_modules`, uploads, and Firebase service-account JSON.
+- Supply environment variables and credentials at runtime.
+- The Auth container currently needs its Firebase JSON at `/app/services/auth/serviceAccountKey.json`.
+- `localhost` inside a container refers to that container. Use appropriate network hostnames for other services.
+- Docker `--env-file` can pass surrounding quotes literally; use Docker-compatible environment values.
+- The current Docker Compose configuration starts Redis only.
+- Never push images containing `.env` files or private credentials.
 
 ---
 
@@ -802,42 +1205,41 @@ These differ from some direct Node.js defaults. Configure the gateway's service 
 
 ### Security and billing
 
-- Secure coin crediting so it is tied to a verified, user-owned payment.
-- Add idempotent payment processing and safe retry handling.
-- Move coin pricing and deduction decisions to trusted server-side logic.
-- Handle failed generation and analysis without unfairly charging users.
-- Correct session cookie option names and test local and production cookie settings.
-- Restrict direct access to internal services that trust `x-user-id`.
+- Secure payment-linked coin crediting.
+- Add payment ownership checks and idempotent processing.
+- Move coin pricing and deduction decisions to trusted backend logic.
+- Handle failed AI operations without unfair charges.
+- Correct cookie option names and test deployment settings.
+- Prevent direct untrusted access to internal services.
 
-### Reliability and validation
+### Reliability
 
-- Add request validation and automated API tests.
-- Validate LLM responses against explicit schemas.
-- Test malformed PDFs, failed AI calls, and resume replacement.
-- Improve upload filename handling and temporary-file management.
-- Test Redis cache invalidation and behavior during Redis failures.
-- Verify generated learning-resource links.
+- Validate user input and AI-generated responses.
+- Add automated API and end-to-end tests.
+- Test malformed PDFs and failed uploads.
+- Improve temporary upload handling.
+- Test Redis cache invalidation and failures.
+- Verify suggested learning-resource links.
 
-### Product and frontend
+### Product
 
-- Persist Resume Builder form data.
-- Test the complete interview flow, including timer expiry and browser permission failures.
-- Improve interrupted-interview recovery.
-- Correct the dashboard's “Questions Solved” calculation or label.
-- Test PDF printing for long reports and resumes.
-- Align `motion` / `framer-motion` imports with installed dependencies.
+- Persist Resume Builder data.
+- Test interview timer expiry and interrupted-interview recovery.
+- Correct dashboard question-count behavior.
+- Test report and resume printing with long content.
+- Align Motion imports with the installed dependencies.
 
 ### Deployment
 
-- Build and verify all container images.
-- Define a complete deployment configuration for the gateway, services, databases, networking, and runtime secrets.
-- Test CORS, Firebase authentication, Redis connectivity, and service URLs in the deployment environment.
+- Build and verify the container images.
+- Configure service networking and runtime secrets.
+- Test Firebase, CORS, MongoDB, Redis, and gateway URLs in the deployment environment.
 
 ---
 
 ## 🎯 Project Vision
 
-FresherAI aims to bring resume preparation, realistic interview practice, performance feedback, and personalized learning paths into one accessible platform.
+FresherAI aims to bring resume preparation, interview practice, performance feedback, and personalized learning paths together in one accessible platform.
 
 <p align="center">
   <strong>🚀 Building smarter interview preparation, one feature at a time.</strong>
